@@ -426,8 +426,8 @@ export class Match {
     const speedIn = hyp(b.vx, b.vy, b.vz);
     const nth = this.lastTeam === p.team.i ? this.touches + 1 : 1;
     const q = clamp(quality, 0.03, 1);
-    // digs lean on perception, everything after on control (computer players have this in their quality already)
-    const err = (1 - q) * (1 + speedIn / 14) * (p.human ? 1 - X.aim * (nth === 1 ? p.edge.perception : p.edge.control) : 1);
+    // where a touch goes is down to control (computer players have this in their quality already); perception is for getting to the ball
+    const err = (1 - q) * (1 + speedIn / 14) * (p.human ? 1 - X.aim * p.edge.control : 1);
     let done = kind, mess = 0;
     const grade = clamp((q - S.combo.from) / (S.combo.full - S.combo.from), 0, 1);
     this.boost = kind === 'spike' ? this.comboPower() : 0;
@@ -475,12 +475,12 @@ export class Match {
       done = 'pass'; mess = 0.5;
       this.setFor = null; this.chain = { pass: 0, set: 0 };
     } else {
-      const { player, x, z } = chooseSet(this, p, aim), hard = (S.scramble.loose * Math.max(0, Math.abs(b.z) - 3) + S.scramble.rushed * (how2.run || 0)) * (1 - 0.4 * p.edge.control), off = err + hard;
+      const { player, x, z } = chooseSet(this, p, aim), hard = (S.scramble.loose * Math.max(0, Math.abs(b.z) - 3) + S.scramble.rushed * (how2.run || 0)) * (1 - 0.4 * p.edge.control) + this.botch(p, q, 0.7 * (how2.run || 0) + 0.15 * Math.max(0, Math.abs(b.z) - 2.5) + (b.y < 1.2 ? 0.35 : 0) + (p.dive ? 0.4 : 0)) * S.botchSet, off = err + hard;
       this.setFor = player;
       Object.assign(b, arc(b, {
         x: x + this.gauss() * off * 0.8, y: S.spikeY, z: z + side * Math.abs(this.gauss()) * off * 0.7,
       }, this.loft(p, 'set', q)));
-      done = 'set';
+      done = 'set'; mess = Math.min(1, hard);
       this.chain.set = grade * (1 - Math.min(1, hard));
     }
     const how = done === 'spike' || done === 'tip' ? 'spike' : b.y > 1.55 ? 'set' : p.dive ? 'dive' : 'bump';
@@ -494,11 +494,18 @@ export class Match {
 
   // How messy this first touch comes off (see shot.mess in config.js).
   messOf(p, q, speed, { run = 0, away = 0 }) {
-    const K = S.mess, e = p.edge.perception, from = this.lastKind;
+    const K = S.mess, e = p.edge.control * (p.edge.control < 0 ? 0.6 : 1), from = this.lastKind;
     const heat = clamp((speed - K.from) / (K.to - K.from), 0, 1) * (from === 'serve' ? K.serve : from === 'block' ? K.block : 1);
-    const calm = 1 - K.perception * e - (p.human ? K.timing * q : 0);
-    const raw = K.heat * heat * calm + K.run * run * away + (p.dive ? K.dive : 0) + (p.human ? K.poor * clamp(0.75 - q, 0, 1) : 0) + this.gauss() * K.luck * (0.35 + 0.65 * heat);
+    const calm = (1 - K.control * e) * (p.human ? 1 - K.timing * q : 1);
+    const raw = K.heat * heat * calm + (K.run * run * away + (p.dive ? K.dive : 0)) * (1 - K.steady * e) + (p.human ? K.poor * clamp(0.75 - q, 0, 1) : 0) + this.gauss() * K.luck * (0.35 + 0.65 * heat) + this.botch(p, q, 0.6 * heat + 0.6 * run * away + (p.dive ? 0.4 : 0)) * K.botch;
     return clamp((raw - K.calm) / (1 - K.calm), 0, 1);
+  }
+
+  // Now and then a pass or set just goes wrong: 0 if not, up to 1. How often is down to control and how difficult the touch was,
+  // from 0 (easy) to 1 (and, for you, timing).
+  botch(p, q, difficulty) {
+    const chance = S.botch * (0.15 + (1 - p.edge.control) ** 2) * (0.5 + S.botchHard * clamp(difficulty, 0, 1)) * (p.human ? clamp(1.6 - q, 0.6, 1.5) : 1);
+    return this.rng() < chance ? 0.5 + 0.5 * this.rng() : 0;
   }
 
   // Sends a pass towards `to`. The messier it is, the more it stays back, strays and comes out low, and it may even cross the net.
@@ -533,7 +540,7 @@ export class Match {
 
   // How high a pass or set goes. A clean one is just right; the worse the touch, the further too low or too high.
   loft(p, kind, q) {
-    const L = S.loft, [under, over] = L[kind], own = kind === 'pass' ? p.edge.perception : p.edge.control;
+    const L = S.loft, [under, over] = L[kind], own = p.edge.control;
     const miss = clamp((L.clean - q) / (L.clean - L.worst), 0, 1) * (p.human ? 1 - 0.4 * own : 1) * (0.65 + 0.35 * this.rng());
     return S[kind + 'Apex'] + (this.rng() < 0.5 ? -under : over) * miss + this.gauss() * L.wobble;
   }

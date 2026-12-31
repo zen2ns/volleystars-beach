@@ -1,0 +1,41 @@
+<!doctype html><meta charset="utf-8"><title>Chasing test</title><style>body{font:14px/1.6 monospace;padding:20px;white-space:pre-wrap}</style><body>running...
+<script type="module">
+// Do teammates run for a bad pass? Follows every first touch that comes down 3 m or more from the setter's spot on its own side.
+// go: how long until somebody really runs. near: how close anybody got to a ball that dropped. ?you=1: with a person who stands still.
+import { Match, emptyInput } from '../src/sim/match.js';
+import { botInput } from '../src/sim/bot.js';
+const you = new URLSearchParams(location.search).has('you'), out = [], mid = (a, k = 0.5) => (a.sort((x, y) => x - y)[Math.floor(a.length * k)] ?? 0).toFixed(2);
+for (const size of [2, 3, 4, 6]) {
+  let bad = 0, up = 0, none = 0, yours = 0, yoursUp = 0, easy = 0; const go = [], near = [], why = {}, air = [];
+  const O = { n: 0, up: 0, stood: 0, d: [], why: {} };
+  for (let s = 0; s < 8; s++) {
+    const m = new Match({ size, seed: 300 + s, human: you }), st = {}; let o = null, v = null, g = 0;
+    while (m.phase !== 'over' && g++ < 150000) {
+      const serving = m.phase === 'serve' || m.phase === 'ready' || m.phase === 'point';
+      m.step(you ? (serving ? botInput(m, st) : emptyInput()) : undefined);
+      if (o) {
+        const mates = m.teams[o.team].players.filter((p) => p !== o.by && !p.human), d = Math.min(...mates.map((p) => Math.hypot(p.x - o.f.x, p.z - o.f.z)));
+        if (o.go === null && mates.some((p) => Math.hypot(p.vx, p.vz) > 2.5 && (o.f.x - p.x) * p.vx + (o.f.z - p.z) * p.vz > 0)) o.go = m.time - o.t;
+        o.d = d;
+      }
+      if (v) { const q = m.teams[1 - v.team].players.filter((p) => !p.human); v.d = Math.min(...q.map((p) => Math.hypot(p.x - v.f.x, p.z - v.f.z))); if (q.some((p) => Math.hypot(p.vx, p.vz) > 2 && (v.f.x - p.x) * p.vx + (v.f.z - p.z) * p.vz > 0)) v.ran = true; }
+      for (const e of m.events) {
+        if (v && (e.type === 'hit' || e.type === 'point')) { O.n++; if (!v.ran && e.type === 'point') O.stood++; if (e.type === 'hit') O.up++; else { O.d.push(v.d); O.why[v.who] = (O.why[v.who] || 0) + 1; } v = null; }
+        if (o && (e.type === 'hit' || e.type === 'point')) {
+          bad++; if (o.go !== null) go.push(o.go); else none++;
+          const kept = e.type === 'hit' && e.player.team.i === o.team; if (kept) up++; else { near.push(o.d); const w = o.who + (o.go === null ? ', nobody ran' : ', ran'); why[w] = (why[w] || 0) + 1; }
+          o = null;
+        }
+        if (e.type === 'hit' && e.kind === 'pass' && m.touches === 1) {
+          const f = m.flight, side = e.player.side;
+          if (f && !f.fault && f.z * side < 0 && Math.abs(f.x) < m.court.w) { const pl = m.plan; v = { team: e.player.team.i, f, d: 9, ran: false, who: !pl ? 'no plan' : pl.leave ? 'left it' : (pl.player.human ? 'yours' : 'planned') + ' ' + pl.kind + (pl.slack < 0 ? ', too far' : ', in reach') }; }
+          if (f && !f.fault && f.z * side > 0 && Math.hypot(f.x - side * 0.4, f.z - side * 1.5) > 3) { const pl = m.plan; o = { t: m.time, team: e.player.team.i, by: e.player, f, go: null, d: 9, who: !pl ? 'no plan' : pl.player.human ? 'yours' : 'a teammate' }; air.push(f.t); }
+        }
+      }
+      m.events.length = 0;
+    }
+  }
+  out.push(`${size}v${size}: bad passes ${bad}, kept up ${Math.round(100 * up / bad)}% | in the air ${mid(air)} s | start running after ${mid(go)} s (slowest tenth ${mid(go, 0.9)}) | nobody ran ${Math.round(100 * none / bad)}% | when lost, closest got within ${mid(near)} m | lost: ${Object.entries(why).map(([k, v]) => k + ' ' + v).join('; ')}\n     over the net by accident ${O.n}: played ${Math.round(100 * O.up / O.n)}%, dropped with nobody moving ${O.stood}, closest got within ${mid(O.d)} m | dropped: ${Object.entries(O.why).map(([k, c]) => k + ' ' + c).join('; ')}`);
+}
+window.result = out.join('\n'); document.body.textContent = window.result;
+</script>

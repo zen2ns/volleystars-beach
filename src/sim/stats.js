@@ -1,7 +1,7 @@
 // What the four numbers on a player's card do. Each goes from 1 to 10 and 5 is average.
 //
 //  strength    spike and serve power, blocks that hold instead of being spiked through
-//  control     accurate sets, spikes and serves, and finding the gap between defenders
+//  control     how often passes and sets go wrong, accurate spikes and serves, and finding the gap between defenders
 //  speed       running
 //  perception  reacting, diving further, faster and cleaner, digging spikes and blocked balls, timing blocks, judging balls that are going out
 //

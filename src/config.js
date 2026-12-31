@@ -63,6 +63,8 @@ export const CONFIG = {
     feel: { drop: 1, angry: 1.3, star: 1.4 },   // how long a small reaction lasts: dropping a ball, having one stolen, winning the point with a spike
     touchGap: 0.25,       // shortest time between two touches by the same team
     blockGap: 0.4,        // a blocker may play the ball again, but only back on the sand and this long after the block
+    floaty: 0.12,         // a slow ball that drifts over (not a spike or serve) is dropped this much less often than a fast one
+    backup: 1.5,          // when your ball is further from you than this, the nearest teammate runs over too, in case you can't get it
     surprise: 0.12,       // extra time teammates need to react to a ball that comes off somebody's body
     blockHalfWidth: 0.6,
     hold: { bump: 0.05, dive: 0.04, set: 0.075, spike: 0.035 },   // how long the ball presses against the hands or arms
@@ -96,16 +98,21 @@ export const CONFIG = {
       from: 7.6, to: 12.5,       // ball speed (m/s) where a spike starts to be hard to control, and where it is as hard as it gets
       serve: 0.45, block: 0.7, // serves and balls off a block count this much of that
       heat: 1.2, run: 0.4, dive: 0.25, poor: 0.5, luck: 0.2,   // the most each adds (poor: a badly timed touch)
-      perception: 0.35, timing: 0.4,    // share of the heat a stat of 10, or perfect timing, takes away
+      control: 0.52, timing: 0.33,     // share of the heat a stat of 10, or perfect timing, takes away
+      steady: 0.6,               // the same for running and diving (control)
       calm: 0.18,
+      botch: 0.9,             // what a pass that simply goes wrong adds (see below)
       stay: 0.8,              // the worst ones stay back with the passer instead of reaching the net, by this share
       stray: 5,               // and land up to about this far (metres) from where they should
       low: 2.4,               // and come out up to this much lower, so there is less time to get there
-      shock: 0.35,            // extra time (seconds) teammates need to read the worst ones
+      shock: 0.1,            // extra time (seconds) teammates need to read the worst ones
       over: 0.22,             // chance that the very worst go over the net by accident
     },
+    // Passes and sets that simply go wrong: how often for average control (about three times that at 1,
+    // hardly ever at 10), how much more often the hardest ones do (half as often when easy), and how far off such a set is.
+    botch: 0.07, botchHard: 2.5, botchSet: 1.9,
     // When a second touch is too late to be a set, it only keeps the ball alive, and the third has to send it over.
-    scramble: { bump: 0.42, low: 0.65, run: 0.6, dive: 0.7, far: 0.13, control: 0.25, luck: 0.17, limit: 0.55, over: 0.12, stray: 1.3,
+    scramble: { bump: 0.42, low: 0.65, run: 0.6, dive: 0.7, far: 0.13, control: 0.25, luck: 0.17, limit: 0.48, over: 0.12, stray: 1.3,
       loose: 0.05, rushed: 0.3 },     // a set from far back (per metre) or on the run is less accurate,
     // A clean pass and a clean set make the spike after them harder. Each counts from `from` (nothing) to `full` touch quality.
     // power: the most they add together; pass, set: the share each earns alone; the rest only comes from both being good.
@@ -137,8 +144,8 @@ export const CONFIG = {
   stats: {
     speed: 0.36,          // running, and how fast they get going
     power: 0.28,          // spike and serve speed
-    touch: 0.12,          // clean sets (control)
-    digTouch: 0.05,       // clean digs (perception)
+    touch: 0.12,          // clean passes and sets (control)
+    digTouch: 0.05,       // timing blocks (perception)
     dive: 0.24,           // dive speed and reach (perception)
     diveRange: 0.45,      // how far away a ball they will dive for (perception)
     diveTouch: 0.24,      // clean digs from a dive (perception)

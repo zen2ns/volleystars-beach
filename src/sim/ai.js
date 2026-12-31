@@ -216,6 +216,7 @@ function playBall(m, p, pl) {
   else if (!attack) {                                                      // arrive in rhythm instead of sprinting and freezing
     const far = hyp(tx - p.x, tz - p.z);
     pace = clamp(far / Math.max(0.05, left - 0.42), 1.9, p.skill.speed);
+    if (pl.nth > 1 && far > 1.5) pace = p.skill.speed;                      // a bad pass: sprint for it
   }
   const d = m.moveTo(p, tx, tz, pace * (attack && !p.grounded ? 0.6 : 1));
   if (d > 1.2) m.face(p, tx - p.x, tz - p.z); else m.face(p, (attack ? -pl.x * 0.2 : b.x) - p.x, -p.side * 3);
@@ -240,7 +241,7 @@ function playBall(m, p, pl) {
   const e = p.reflex, far = gap - P.reachGround, flight = Math.max(0.1, (gap - 1.1) / (P.diveSpeed * (1 + C.stats.dive * e)));
   const stretch = pl.nth === 1 && pl.rush > P.diveRush && gap > 0.9 && hyp(b.vx, b.vy, b.vz) > 8;
   if (left > 0.03 && (stretch || far > left * p.skill.speed) && far < P.diveRange * (1 + C.stats.diveRange * e) && left <= flight + 0.04) {
-    if (pl.brave === undefined) pl.brave = m.rng() < P.diveTry * (1 + 0.4 * e);
+    if (pl.brave === undefined) pl.brave = pl.nth > 1 || m.rng() < P.diveTry * (1 + 0.4 * e);
     if (pl.brave) { m.dive(p, pl.x - p.x, pl.z - p.z); return; }
   }
   if (left > 0) return;
@@ -251,7 +252,7 @@ function playBall(m, p, pl) {
       if (m.headedFor(p)) m.slipThrough(p); else planTouch(m, { not: p });
       return;
     }
-    const q = (pl.nth === 1 ? k.dig : k.q) + m.gauss() * 0.13 + 0.12 - 0.24 * pl.rush - Math.max(0, speed - 9) * 0.035;
+    const q = k.q + m.gauss() * 0.13 + 0.12 - 0.24 * pl.rush - Math.max(0, speed - 9) * 0.035;
     m.contact(p, 'play', q, null, null, { run: Math.min(1, pl.rush), away: pl.away, reach: pl.kind });
   } else planTouch(m, { not: gap < 3 ? null : p });
 }
@@ -284,6 +285,14 @@ function doBlock(m, p, block) {
   p.blocking = !p.grounded;
 }
 
+// Is this the teammate who backs you up on a ball that is far from you?
+function backs(m, p, pl) {
+  const you = pl.player;
+  if (!you.human || pl.leave || pl.kind === 'attack' || you.team !== p.team || hyp(pl.x - you.x, pl.z - you.z) < P.backup) return false;
+  const free = p.team.players.filter((q) => !q.human && !q.dazed && !q.dive && q !== m.lastPlayer);
+  return free.length > 0 && free.reduce((a, q) => (hyp(q.x - pl.x, q.z - pl.z) < hyp(a.x - pl.x, a.z - pl.z) ? q : a)) === p;
+}
+
 function holdPosition(m, p, pl) {
   const base = basePos(m, p);
   let { x, z } = base;
@@ -312,6 +321,12 @@ function holdPosition(m, p, pl) {
       if (pl.kind === 'attack' && m.size === 2 && m.blockers.length) { x = -pl.x * 0.2; z = p.side * m.court.l * 0.62; }
     }
   } else if (m.phase === 'ready') speed = 4.5;
+  if (m.phase === 'rally' && pl && backs(m, p, pl)) {        // your ball, but you are a long way off: come and be ready to save it
+    const dx = p.x - pl.x, dz = p.z - pl.z, d = hyp(dx, dz) || 1, near = Math.min(d, 1.1);
+    m.moveTo(p, pl.x + (dx / d) * near, pl.z + (dz / d) * near, p.skill.speed);
+    m.face(p, pl.x - p.x, pl.z - p.z);
+    return;
+  }
   if (m.phase === 'rally' && pl && pl.team === p.team) {     // leave room for whoever is playing the ball
     const dx = x - pl.x, dz = z - (pl.z + p.side * 0.5), near = hyp(dx, dz), room = m.size > 4 ? 1.7 : 2;
     if (near < room) {
@@ -329,7 +344,8 @@ function holdPosition(m, p, pl) {
 // The same with the run counted in: hardly ever right on top of them (least of all a soft ball), often at full stretch.
 function fumbleChance(m, speed, k, pl) {
   const spiked = m.lastKind === 'spike' ? P.openSand * k.whiff * pl.away * Math.min(1, pl.rush) : 0;
-  return clamp(missChance(m, speed, k) * (0.07 + 0.2 * pl.away + 1.8 * pl.rush * pl.away) + spiked, 0, 0.92) * (pl.close && pl.soft ? P.softMiss : 1) + (pl.close && pl.soft ? P.softSlip : 0);
+  const floaty = ['spike', 'tip', 'serve', 'block'].includes(m.lastKind) ? 1 : P.floaty;
+  return floaty * clamp(missChance(m, speed, k) * (0.07 + 0.2 * pl.away + 1.8 * pl.rush * pl.away) + spiked, 0, 0.92) * (pl.close && pl.soft ? P.softMiss : 1) + (pl.close && pl.soft ? P.softSlip : 0);
 }
 
 export function missChance(m, speed, k) {
@@ -344,5 +360,5 @@ export function coverForHuman(m) {
   if (!p || !p.human || pl.leave || p.dive || !p.grounded || p.swing) return;
   const left = pl.t - m.time;
   const need = Math.max(0, hyp(pl.x - p.x, pl.z - p.z) - P.reachGround - 0.4 - 0.5 * Math.max(0, p.edge.perception)) / p.run;
-  if (left > 0.12 && need > left) { planTouch(m, { not: p }); if (m.plan) m.plan.handed = true; }      // still fair for you to take, if you make it after all
+  if (left > 0.12 && need > left) { m.shock = 0; planTouch(m, { not: p }); if (m.plan) { m.plan.handed = true; m.plan.start = m.time; } }      // still fair for you to take, if you make it after all
 }

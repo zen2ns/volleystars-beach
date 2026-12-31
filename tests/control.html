@@ -1,0 +1,26 @@
+<!doctype html><meta charset="utf-8"><title>Control test</title><style>body{font:14px/1.6 monospace;padding:20px;white-space:pre-wrap}</style><body>running...
+<script type="module">
+// How often passes and sets go wrong, by control and by perception. Everybody in a match has the same card. ?you=1: only your touches count.
+import { Match } from '../src/sim/match.js'; import { botInput } from '../src/sim/bot.js';
+const you = new URLSearchParams(location.search).has('you'), out = [], pct = (a) => `${a.length ? Math.round(100 * a.filter((x) => x > 0.45).length / a.length) : 0}% of ${a.length}`.padEnd(12);
+for (const [c, p] of [[2, 5], [4, 5], [5, 5], [7, 5], [9, 5], [10, 5], [5, 2], [5, 9]]) {
+  const got = { spike: [], serve: [], easy: [], set: [], hardSet: [] }, t0 = performance.now(); let touches = 0, points = 0;
+  for (let s = 0; performance.now() - t0 < 2500; s++) {
+    const m = new Match({ size: 3, seed: 40 + s, human: you, cards: Array(6).fill([5, c, 5, p]) }), st = {}; let last = '', n = 0;
+    while (m.phase !== 'over' && n++ < 1e5) {
+      m.step(you ? botInput(m, st) : undefined);
+      for (const e of m.events) {
+        if (e.type === 'point') points++;
+        if (e.type !== 'hit') continue;
+        touches++;
+        if (!you || e.player.human) { if (e.kind === 'set') got[Math.abs(e.z) > 4 || e.y < 1.2 ? 'hardSet' : 'set'].push(e.mess); else if (e.kind === 'pass' && m.touches === 1) got[last === 'spike' ? 'spike' : last === 'serve' ? 'serve' : 'easy'].push(e.mess); }
+        last = e.kind;
+      }
+      m.events.length = 0;
+    }
+  }
+  out.push(`control ${String(c).padStart(2)} perception ${p}: bad passes after spikes ${pct(got.spike)} serves ${pct(got.serve)} easy balls ${pct(got.easy)} | bad sets: easy ${pct(got.set)} difficult ${pct(got.hardSet)} | touches/point ${(touches / points).toFixed(1)}`);
+  await new Promise((r) => setTimeout(r));
+}
+document.body.textContent = window.result = out.join('\n');
+</script>
