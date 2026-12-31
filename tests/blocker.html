@@ -1,0 +1,23 @@
+<!doctype html><meta charset="utf-8"><title>Blockers receiving test</title><style>body{font:14px/1.6 monospace;padding:20px;white-space:pre-wrap}</style><body>running...
+<script type="module">
+// Spikes that get past somebody who went up to block: who receives them, and how often they are kept up. ?you=1: with a person on the team.
+// ?secs= per row (8)
+const q = new URLSearchParams(location.search), you = q.has('you'), secs = +q.get('secs') || 8;
+const code = `import { Match } from '${new URL('../src/sim/match.js', location.href)}'; import { botInput } from '${new URL('../src/sim/bot.js', location.href)}';
+onmessage = ({ data: { size, difficulty, you, secs } }) => { const r = { n: 0, blocker: 0, air: 0, mate: 0, none: 0, clear: 0, clearUp: 0, points: 0, touches: 0 }, t0 = performance.now();
+  for (let s = 0; performance.now() - t0 < secs * 1000; s++) { const m = new Match({ size, difficulty, seed: 900 + s, human: you }), st = {}; let o = null, n = 0;
+    while (m.phase !== 'over' && n++ < 1e5) { m.step(you ? botInput(m, st) : undefined);
+      if (o) for (const p of m.players) if (p.side !== o.side && !p.grounded && p.air === 'block') o.up.add(p);
+      for (const e of m.events) {
+        if (e.type === 'hit') r.touches++; if (e.type === 'point') r.points++;
+        if (o && (e.type === 'hit' || e.type === 'point')) { const got = e.type === 'hit' && e.player.side !== o.side;
+          if (e.type === 'hit' && e.kind === 'block') { o = null; } else if (e.type === 'point' && (e.reason === 'out' || e.reason === 'net')) o = null;
+          else { if (o.up.size) { r.n++; if (!got) r.none++; else if (o.up.has(e.player)) { r.blocker++; if (!e.player.grounded) r.air++; } else r.mate++; } else { r.clear++; if (got) r.clearUp++; } o = null; } }
+        if (e.type === 'hit' && e.kind === 'spike') { o = { side: e.player.side, up: new Set() }; for (const p of m.players) if (p.side !== o.side && !p.grounded && p.air === 'block') o.up.add(p); }
+      } m.events.length = 0; } }
+  postMessage(r); };`;
+const src = URL.createObjectURL(new Blob([code], { type: 'text/javascript' })), pct = (a, b) => `${b ? Math.round(100 * a / b) : 0}%`.padStart(4);
+const out = await Promise.all([[2, 'medium'], [3, 'medium'], [4, 'easy'], [4, 'medium'], [4, 'hard'], [6, 'medium']].map(([size, difficulty]) => new Promise((ok) => { const w = new Worker(src, { type: 'module' });
+  w.onerror = (e) => ok('could not run ' + e.message); w.onmessage = ({ data: r }) => { w.terminate(); ok(`${size}v${size} ${difficulty.padEnd(6)} | past a blocker ${String(r.n).padEnd(5)} blocker receives ${pct(r.blocker, r.n)} (still in the air ${pct(r.air, r.n)}), teammate ${pct(r.mate, r.n)}, nobody ${pct(r.none, r.n)} | no blocker: kept up ${pct(r.clearUp, r.clear)} of ${r.clear} | touches a point ${(r.touches / r.points).toFixed(1)}`); }; w.postMessage({ size, difficulty, you, secs }); })));
+document.body.textContent = window.result = out.join('\n');
+</script>

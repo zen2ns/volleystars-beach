@@ -45,7 +45,7 @@ function findContact(m, p, kind, path) {
 function findClose(m, p, path) {
   const soft = isSoft(m);
   let best = null, bestD = soft ? P.closeSoft : P.closeBall;
-  for (let i = Math.ceil((p.skill.react + p.dazed) / DT); i < path.length; i++) {
+  for (let i = Math.ceil((p.skill.react + p.dazed + m.settle(p)) / DT); i < path.length; i++) {
     const s = path[i], q = path[i - 1];
     if (!q || s.vy > 0 || s.y > (soft ? 2.2 : 1.95) || s.y < 0.35 || s.z * p.side < 0.15) continue;
     if (!soft && hyp(s.x - q.x, s.z - q.z) / DT < 4.5) continue;                    // slow ones can drop into the usual spot
@@ -76,7 +76,7 @@ export function planTouch(m, { noAttack = false, not = null } = {}) {
   let best = null; const could = [];
   for (const p of team.players) {
     if (p === not || (p === m.lastPlayer && m.lastKind !== 'block')) continue;
-    const react = (p.human ? 0.15 : own ? p.skill.react * 0.4 + m.shock : p.skill.react) + p.dazed + (m.struck !== null && !p.human ? P.surprise : 0) + (p.human ? 0 : stuffed) + (p === m.lastPlayer ? P.blockGap : 0);
+    const react = (p.human ? 0.15 : own ? p.skill.react * 0.4 + m.shock : p.skill.react) + p.dazed + (m.struck !== null && !p.human ? P.surprise : 0) + (p.human ? 0 : stuffed) + Math.max(m.settle(p), p === m.lastPlayer ? P.blockGap : 0);
     const kinds = nth === 1 ? ['bump', 'low'] : nth === 2 ? ['set', 'bump', 'low']
       : noAttack || m.lastKind !== 'set' ? ['set', 'bump', 'low'] : ['attack', 'set', 'bump', 'low'];
     let pick = null;
@@ -114,7 +114,7 @@ export function planTouch(m, { noAttack = false, not = null } = {}) {
   best.leave = !own && m.struck === null && out > 0.15 + (best.player.human ? 0 : Math.abs(m.gauss()) * best.player.skill.judge);
   best.team = team;
   best.nth = nth;
-  best.start = m.time + (own ? best.player.skill.react * 0.4 + m.shock : best.player.skill.react) + (m.struck !== null ? P.surprise : 0) + stuffed;
+  best.start = m.time + (own ? best.player.skill.react * 0.4 + m.shock : best.player.skill.react) + (m.struck !== null ? P.surprise : 0) + stuffed + m.settle(best.player);
   if (nth === 1) best.setter = chooseSetter(m, best.player);
   m.plan = best;
 
@@ -364,7 +364,8 @@ function fumbleChance(m, speed, k, pl) {
   const spiked = m.lastKind === 'spike' ? P.openSand * k.whiff * pl.away * Math.min(1, pl.rush) : 0;
   const floaty = ['spike', 'tip', 'serve', 'block'].includes(m.lastKind) ? 1 : P.floaty;
   const blocked = m.lastKind === 'block' ? (m.lastTeam === pl.team.i ? P.stuffed.touched : P.stuffed.drop) * k.hold : 0;
-  return blocked + floaty * clamp(missChance(m, speed, k) * (0.07 + 0.2 * pl.away + 1.8 * pl.rush * pl.away) + spiked, 0, 0.92) * (pl.close && pl.soft ? P.softMiss : 1) + (pl.close && pl.soft ? P.softSlip : 0);
+  const landing = P.fromBlock.drop * m.unsteady(pl.player) * clamp((speed - 5) / 6, 0, 1);
+  return landing + blocked + floaty * clamp(missChance(m, speed, k) * (0.07 + 0.2 * pl.away + 1.8 * pl.rush * pl.away) + spiked, 0, 0.92) * (pl.close && pl.soft ? P.softMiss : 1) + (pl.close && pl.soft ? P.softSlip : 0);
 }
 
 export function missChance(m, speed, k) {

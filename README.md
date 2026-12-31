@@ -28,6 +28,7 @@ WASD move, mouse left/right turns your view and aims, left click hit (hold S to 
 - `tests/chase.html`: whether teammates run for bad passes, and rivals for balls that drift over (`?you=1`: with a person who stands still).
 - `tests/control.html`: how often passes and sets go wrong by control, and that perception does not change it.
 - `tests/cover.html`: how often a blocked ball is kept up, by where it goes (`?you=1`: with a person on the team).
+- `tests/blocker.html`: who receives spikes that get past somebody who went up to block (`?you=1`: with a person on the team).
 - `tests/lean.html`: who gets passes (by control) and sets (by strength).
 - `tests/cast.html`: takes the picture of the friends for the loading screen (`assets/cast.webp`). Run it again after changing how they look or adding some.
 - `tests/soak.html`: plays the real game at normal speed in every team size, through pause, restart and quit, and lists slow frames, errors and memory (`?secs=`, `?sizes=2,6`, `?q=low`).

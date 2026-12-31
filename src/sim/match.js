@@ -48,7 +48,7 @@ export class Match {
           human: human && team.i === 0 && k === 0,
           x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0,
           yaw: team.side > 0 ? Math.PI : 0,
-          grounded: true, blocking: false, swing: null, dive: null, fumble: false, dazed: 0, oops: 0, feeling: null, star: 0, thief: null,
+          grounded: true, blocking: false, blockLand: -9, swing: null, dive: null, fumble: false, dazed: 0, oops: 0, feeling: null, star: 0, thief: null,
           anim: 'idle', animT: 0,
           air: 'jump', touchKind: '', touchT: 9, five: null, fived: false, mated: false,
           stats: { kills: 0, aces: 0, blocks: 0, digs: 0, touches: 0 },
@@ -387,8 +387,17 @@ export class Match {
 
   // ---------------------------------------------------------------- touching the ball
 
+  // Went up to block: how long until they can go for a ball again, and how much it still bothers them (1 to 0).
+  inBlock(p) { return !p.grounded && p.air === 'block'; }
+  unready(p) {
+    if (this.inBlock(p)) return (p.vy + Math.sqrt(p.vy * p.vy + 2 * P.g * Math.max(0, p.y))) / P.g + P.fromBlock.wait;
+    return Math.max(0, p.blockLand + P.fromBlock.wait - this.time);
+  }
+  settle(p) { return Math.max(0, this.unready(p) - p.skill.react); }      // on top of their reaction: they can read the ball on the way down
+  unsteady(p) { return this.inBlock(p) ? 1 : clamp(1 - (this.time - p.blockLand) / P.fromBlock.time, 0, 1); }
+
   canTouch(p) {
-    if (this.phase !== 'rally' || p.dazed || p.oops) return false;
+    if (this.phase !== 'rally' || p.dazed || p.oops || this.inBlock(p)) return false;
     if (this.ball.z * p.side < -0.25) return false;                    // still on the other side
     if (this.lastTeam === p.team.i) {
       const since = this.time - this.touchedAt;
@@ -742,6 +751,7 @@ export class Match {
           let q = 1 - Math.max(0, w.t - (first && !w.air ? 0.15 : 0.1)) * 1.9;
           if (w.air) q -= Math.max(0, d - 0.6) * 0.5;
           else q -= clamp((ideal - b.y - 0.25) / ideal, 0, 1) * 0.5 + Math.max(0, hyp(b.vx, b.vy, b.vz) - 12) * 0.012 * (1 - X.dig * p.edge.perception);
+          if (first && !w.air) q -= P.fromBlock.you * this.unsteady(p);
           const spike = w.air && this.isSet(p.team);       // only a set can be spiked
           const kind = spike ? (w.soft ? 'tip' : 'spike') : w.soft ? 'over' : 'play';
           const aim = kind === 'play' && nth < 3 ? { x: inp.turn * this.court.w * 0.72 } : this.viewTarget(kind === 'play' ? 'over' : kind, b, inp);
@@ -828,6 +838,7 @@ export class Match {
       p.vy -= P.g * DT;
       p.y += p.vy * DT;
       if (p.y <= 0) {
+        if (p.air === 'block') p.blockLand = this.time;
         p.y = 0; p.vy = 0; p.grounded = true; p.blocking = false;
         if (p.anim === 'jump' || p.anim === 'spike') this.setAnim(p, 'idle');
         this.emit('land', { player: p });

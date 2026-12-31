@@ -68,6 +68,9 @@ export const CONFIG = {
     // A block that comes straight back: how fast it goes away from the net and down (from, plus up to), the extra time computer players
     // need to react, and how often they drop it even when they get there (average perception). `touched`: the same for a ball that goes on past the block.
     stuffed: { out: [3.6, 2.8], down: [2.6, 2.4], react: 0.08, drop: 0.3, touched: 0.12 },
+    // Coming down from a block: nobody can receive in the air, computer players need `wait` seconds on the sand before they can go for a
+    // ball, and for `time` seconds they drop hard ones more often (`drop`) and your own receives are less clean (`you`). Both fade away.
+    fromBlock: { wait: 0.16, time: 0.9, drop: 0.45, you: 0.4 },
     surprise: 0.12,       // extra time teammates need to react to a ball that comes off somebody's body
     blockHalfWidth: 0.6,
     hold: { bump: 0.05, dive: 0.04, set: 0.075, spike: 0.035 },   // how long the ball presses against the hands or arms
