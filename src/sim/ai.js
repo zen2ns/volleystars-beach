@@ -72,10 +72,11 @@ export function planTouch(m, { noAttack = false, not = null } = {}) {
   if (own && (m.lastKind === 'serve' || m.touches >= 3)) return;
   const nth = own ? m.touches + 1 : 1;
 
+  const stuffed = m.lastKind === 'block' && !own ? P.stuffed.react : 0;
   let best = null; const could = [];
   for (const p of team.players) {
     if (p === not || (p === m.lastPlayer && m.lastKind !== 'block')) continue;
-    const react = (p.human ? 0.15 : own ? p.skill.react * 0.4 + m.shock : p.skill.react) + p.dazed + (m.struck !== null && !p.human ? P.surprise : 0) + (p === m.lastPlayer ? P.blockGap : 0);
+    const react = (p.human ? 0.15 : own ? p.skill.react * 0.4 + m.shock : p.skill.react) + p.dazed + (m.struck !== null && !p.human ? P.surprise : 0) + (p.human ? 0 : stuffed) + (p === m.lastPlayer ? P.blockGap : 0);
     const kinds = nth === 1 ? ['bump', 'low'] : nth === 2 ? ['set', 'bump', 'low']
       : noAttack || m.lastKind !== 'set' ? ['set', 'bump', 'low'] : ['attack', 'set', 'bump', 'low'];
     let pick = null;
@@ -112,7 +113,7 @@ export function planTouch(m, { noAttack = false, not = null } = {}) {
   best.leave = !own && m.struck === null && out > 0.15 + (best.player.human ? 0 : Math.abs(m.gauss()) * best.player.skill.judge);
   best.team = team;
   best.nth = nth;
-  best.start = m.time + (own ? best.player.skill.react * 0.4 + m.shock : best.player.skill.react) + (m.struck !== null ? P.surprise : 0);
+  best.start = m.time + (own ? best.player.skill.react * 0.4 + m.shock : best.player.skill.react) + (m.struck !== null ? P.surprise : 0) + stuffed;
   m.plan = best;
 
   if (best.kind === 'attack') {
@@ -345,7 +346,8 @@ function holdPosition(m, p, pl) {
 function fumbleChance(m, speed, k, pl) {
   const spiked = m.lastKind === 'spike' ? P.openSand * k.whiff * pl.away * Math.min(1, pl.rush) : 0;
   const floaty = ['spike', 'tip', 'serve', 'block'].includes(m.lastKind) ? 1 : P.floaty;
-  return floaty * clamp(missChance(m, speed, k) * (0.07 + 0.2 * pl.away + 1.8 * pl.rush * pl.away) + spiked, 0, 0.92) * (pl.close && pl.soft ? P.softMiss : 1) + (pl.close && pl.soft ? P.softSlip : 0);
+  const blocked = m.lastKind === 'block' ? (m.lastTeam === pl.team.i ? P.stuffed.touched : P.stuffed.drop) * k.hold : 0;
+  return blocked + floaty * clamp(missChance(m, speed, k) * (0.07 + 0.2 * pl.away + 1.8 * pl.rush * pl.away) + spiked, 0, 0.92) * (pl.close && pl.soft ? P.softMiss : 1) + (pl.close && pl.soft ? P.softSlip : 0);
 }
 
 export function missChance(m, speed, k) {

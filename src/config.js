@@ -65,6 +65,9 @@ export const CONFIG = {
     blockGap: 0.4,        // a blocker may play the ball again, but only back on the sand and this long after the block
     floaty: 0.12,         // a slow ball that drifts over (not a spike or serve) is dropped this much less often than a fast one
     backup: 1.5,          // when your ball is further from you than this, the nearest teammate runs over too, in case you can't get it
+    // A block that comes straight back: how fast it goes away from the net and down (from, plus up to), the extra time computer players
+    // need to react, and how often they drop it even when they get there (average perception). `touched`: the same for a ball that goes on past the block.
+    stuffed: { out: [3.6, 2.8], down: [2.6, 2.4], react: 0.08, drop: 0.3, touched: 0.12 },
     surprise: 0.12,       // extra time teammates need to react to a ball that comes off somebody's body
     blockHalfWidth: 0.6,
     hold: { bump: 0.05, dive: 0.04, set: 0.075, spike: 0.035 },   // how long the ball presses against the hands or arms

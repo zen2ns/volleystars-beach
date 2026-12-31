@@ -27,6 +27,7 @@ WASD move, mouse left/right turns your view and aims, left click hit (hold S to 
 - `tests/flow.html`: how varied rallies are after hard spikes, spikes, serves and free balls (clean set and spike, scramble, straight over, lost).
 - `tests/chase.html`: whether teammates run for bad passes, and rivals for balls that drift over (`?you=1`: with a person who stands still).
 - `tests/control.html`: how often passes and sets go wrong by control, and that perception does not change it.
+- `tests/cover.html`: how often a blocked ball is kept up, by where it goes (`?you=1`: with a person on the team).
 - `tests/draft.html`: checks that friends fill both teams before anybody made up gets a place.
 - `tests/cost.html`: what each picture effect costs on the graphics card. `tests/look.html`: a still for comparing sharpness (`?scale=0.7`).
 - `tests/block.html`: you block and keep clicking; nobody may hit the ball twice in a row (`?soft=1` for the other button).

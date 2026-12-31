@@ -648,9 +648,9 @@ export class Match {
       b.vy = Math.max(b.vy, -1.5);
       b.z = -from * 0.05;
     } else if (roll < stuff) {                                  // straight back down
-      b.vz = from * (3.2 + this.rng() * 2.5);
+      b.vz = from * (P.stuffed.out[0] + this.rng() * P.stuffed.out[1]);
       b.vx = b.vx * 0.3 + (this.rng() - 0.5) * 3;
-      b.vy = -2 - this.rng() * 2;
+      b.vy = -P.stuffed.down[0] - this.rng() * P.stuffed.down[1];
       b.z = from * 0.05;
     } else if (roll < stuff + 0.35) {                    // soft touch, team can play on
       b.vz = -from * (1.2 + this.rng() * 2);

@@ -1,0 +1,24 @@
+<!doctype html><meta charset="utf-8"><title>Blocked balls test</title><style>body{font:14px/1.6 monospace;padding:20px;white-space:pre-wrap}</style><body>running...
+<script type="module">
+// What happens to a spike that is blocked, by where the ball goes: how often it is kept up. ?you=1: with a person on the team.
+import { Match } from '../src/sim/match.js'; import { botInput } from '../src/sim/bot.js';
+const you = new URLSearchParams(location.search).has('you'), out = [], pct = (a, b) => `${b ? Math.round(100 * a / b) : 0}%`;
+for (const [size, difficulty] of [[2, 'medium'], [3, 'medium'], [4, 'easy'], [4, 'medium'], [4, 'hard'], [6, 'medium']]) {
+  const back = { n: 0, up: 0, t: 0, v: 0 }, on = { n: 0, up: 0, t: 0, v: 0 }, t0 = performance.now(); let outs = 0;
+  for (let s = 0; performance.now() - t0 < 3500; s++) {
+    const m = new Match({ size, difficulty, seed: 500 + s, human: you }), st = {}; let o = null, n = 0;
+    while (m.phase !== 'over' && n++ < 1e5) {
+      m.step(you ? botInput(m, st) : undefined);
+      for (const e of m.events) {
+        if (o && (e.type === 'hit' || e.type === 'point')) { if (e.type === 'point' && e.reason === 'out') outs++; else { o.n++; if (e.type === 'hit') o.up++; } o = null; }
+        if (e.type === 'hit' && e.kind === 'block' && m.flight) { o = Math.sign(m.flight.z) === e.player.side ? on : back; o.t += m.flight.t; o.v += e.speed; }
+      }
+      m.events.length = 0;
+    }
+  }
+  const row = (o) => `kept up ${pct(o.up, o.n).padStart(4)} of ${String(o.n).padEnd(4)}`;
+  out.push(`${size}v${size} ${difficulty.padEnd(6)} | back at the spiker's team: ${row(back)} (in the air ${(back.t / back.n).toFixed(2)} s, ${(back.v / back.n).toFixed(1)} m/s) | through to the blocker's team: ${row(on)} | out ${outs}`);
+  await new Promise((r) => setTimeout(r));
+}
+document.body.textContent = window.result = out.join('\n');
+</script>

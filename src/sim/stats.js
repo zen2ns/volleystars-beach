@@ -30,6 +30,7 @@ export function skillFor(base, e) {
     dig: clamp(base.q + E.digTouch * e.perception, 0.3, 0.97),
     react: base.react * (1 - E.react * e.perception),
     whiff: base.whiff * (1 - E.dig * e.perception),
+    hold: 1 - 0.6 * e.perception,                          // dropping balls that come off a block
     judge: base.judge * (1 - 0.5 * e.perception),
     block: clamp(base.block + 0.12 * e.perception, 0.1, 0.97),
   };
