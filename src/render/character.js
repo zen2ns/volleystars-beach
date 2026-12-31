@@ -4,18 +4,17 @@
 // getting ready before the ball comes, reaching for it, following through, watching the play, and
 // reacting between points.
 import * as THREE from 'three';
-import { clamp, ss, mix, setDetail, Skin } from './shapes.js';
+import { clamp, ss, mix, setDetail, skinMesh } from './shapes.js';
 import { HIP, KNEE, ANKLE, WAIST, SH, ELBOW, NECK, HEAD, HS, B, shoulderX } from './rig.js';
-import { head } from './head.js';
-import { dress, SPREAD } from './body.js';
+import { SPREAD } from './body.js';
+import { make } from './make.js';
 import { personMaterial } from './surface.js';
 import { CONFIG } from '../config.js';
 
 const material = personMaterial();
 const built = new Map();                                // finished models, kept so a new match starts at once
 const making = new Map();
-function* make(look) { const skin = new Skin(); setDetail(0.7); yield* dress(skin, look); setDetail(0.72); head(skin, look); return skin; }
-// Works on a person for up to `ms`. Returns true when they are finished.
+// Works on a person right here for up to `ms`. Returns true when they are finished.
 function work(look, ms) {
   if (built.has(look)) return true;
   if (!making.has(look)) making.set(look, make(look));
@@ -27,8 +26,41 @@ function work(look, ms) {
   return r.done;
 }
 export const isBuilt = (look) => built.has(look);
-// Call every frame while there is time to spare: gets everybody ready in the background.
-export const prepare = (looks, ms) => { const next = looks.find((l) => !built.has(l)); if (next) work(next, ms); };
+// Gets people ready, the first ones first. Call it again and again until they all are. Background threads do the work;
+// where the browser has none, it is done here, up to `ms` at a time.
+let crew = null;
+const asked = new Map();
+function hire() {
+  crew = [];
+  try {
+    for (let i = 0; i < Math.min(3, Math.max(1, (navigator.hardwareConcurrency || 4) - 2)); i++) {
+      const w = new Worker(new URL('./maker.js', import.meta.url), { type: 'module' });
+      w.busy = true;
+      w.onmessage = ({ data }) => {
+        w.busy = false;
+        if (data.ready) return;
+        if (!built.has(w.look)) built.set(w.look, data.body);
+        asked.delete(w.look); w.look = null;
+      };
+      w.onerror = () => { if (w.look) asked.delete(w.look); w.terminate(); crew = crew && crew.filter((o) => o !== w); };
+      crew.push(w);
+    }
+  } catch { crew = []; }
+}
+export function prepare(looks, ms) {
+  const left = looks.filter((l) => !built.has(l));
+  if (!left.length) return;
+  if (!crew) hire();
+  if (!crew.length) { work(left[0], ms); return; }
+  for (const w of crew) {
+    if (w.busy) continue;
+    const look = left.find((l) => !asked.has(l));
+    if (!look) return;
+    try { w.postMessage({ id: 0, look }); w.busy = true; w.look = look; asked.set(look, w); } catch { work(look, ms); }
+  }
+}
+// Everybody is done: let the background threads go.
+export function dismiss() { if (crew) for (const w of crew) w.terminate(); crew = null; asked.clear(); }
 function wear(m, skeleton) {
   const c = new THREE.SkinnedMesh(m.geometry, material);
   c.castShadow = c.receiveShadow = true; c.frustumCulled = false; c.onBeforeShadow = m.onBeforeShadow; c.onAfterShadow = m.onAfterShadow;
@@ -82,7 +114,7 @@ export class Character {
     this.body.updateMatrixWorld(true);
     this.skeleton = new THREE.Skeleton(bones);
     work(look, Infinity);
-    if (built.get(look) instanceof Skin) built.set(look, built.get(look).mesh(material, this.skeleton));
+    if (!built.get(look).isMesh) built.set(look, skinMesh(built.get(look), material, this.skeleton));
     this.mesh = wear(built.get(look), this.skeleton);
     this.body.add(this.mesh);
     this.body.scale.setScalar(look.height);

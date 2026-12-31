@@ -1,5 +1,5 @@
 // Small modelling kit: tubes, sculpted spheres, and a body made of coloured pieces that bend with bones.
-import * as THREE from 'three';
+import * as THREE from '../../vendor/three.module.js';      // the full path, because background threads cannot use the short name
 export const V = (x, y, z) => new THREE.Vector3(x, y, z);
 export const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 export const ss = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -118,7 +118,7 @@ export class Skin {
     }
   }
   // Corners that are alike in every way are shared, which makes a person about five times lighter to store and draw.
-  mesh(material, skeleton) {
+  pack() {
     const all = (k) => this.core[k].concat(this.extra[k]), P = all('pos'), N = all('nor'), K = all('col'), F = all('surf'), I = all('si'), W = all('sw'), n = P.length / 3;
     const size = 1 << Math.ceil(Math.log2(n * 2)), table = new Int32Array(size).fill(-1), index = new Uint32Array(n), first = [];
     const same = (a, b) => { for (let c = 0; c < 3; c++) if (Math.abs(P[a * 3 + c] - P[b * 3 + c]) > 1e-6 || Math.abs(N[a * 3 + c] - N[b * 3 + c]) > 0.02 || Math.abs(K[a * 3 + c] - K[b * 3 + c]) > 1e-4 || F[a * 3 + c] !== F[b * 3 + c]) return false; for (let c = 0; c < 4; c++) if (I[a * 4 + c] !== I[b * 4 + c] || Math.abs(W[a * 4 + c] - W[b * 4 + c]) > 1e-4) return false; return true; };
@@ -128,16 +128,21 @@ export class Skin {
       if (table[h] < 0) { table[h] = first.length; first.push(i); }
       index[i] = table[h];
     }
-    const g = new THREE.BufferGeometry(), put = (name, from, w, T) => { const a = new T(first.length * w); first.forEach((v, j) => { for (let c = 0; c < w; c++) a[j * w + c] = from[v * w + c]; }); g.setAttribute(name, new THREE.BufferAttribute(a, w)); };
+    const parts = {}, put = (name, from, w, T) => { const a = new T(first.length * w); first.forEach((v, j) => { for (let c = 0; c < w; c++) a[j * w + c] = from[v * w + c]; }); parts[name] = [a, w]; };
     put('position', P, 3, Float32Array); put('normal', N, 3, Float32Array); put('color', K, 3, Float32Array); put('surf', F, 3, Float32Array); put('skinWeight', W, 4, Float32Array); put('skinIndex', I, 4, Uint16Array);
-    g.setIndex(new THREE.BufferAttribute(first.length < 65536 ? new Uint16Array(index) : index, 1));
-    const big = this.core.pos.length / 3;
+    return { parts, index: first.length < 65536 ? new Uint16Array(index) : index, big: this.core.pos.length / 3 };
+  }
+}
+// The thing to draw, from packed numbers.
+export function skinMesh({ parts, index, big }, material, skeleton) {
+    const g = new THREE.BufferGeometry();
+    for (const [name, [a, w]] of Object.entries(parts)) g.setAttribute(name, new THREE.BufferAttribute(a, w));
+    g.setIndex(new THREE.BufferAttribute(index, 1));
     const m = new THREE.SkinnedMesh(g, material);
     m.castShadow = m.receiveShadow = true; m.frustumCulled = false;
     m.onBeforeShadow = () => { g.drawRange.count = big; }; m.onAfterShadow = () => { g.drawRange.count = Infinity; };
     m.bind(skeleton, new THREE.Matrix4());
     return m;
-  }
 }
 
 // A strap that follows a surface: `at(direction)` gives the surface, y its height, h half its width.

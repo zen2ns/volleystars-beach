@@ -1,7 +1,7 @@
 // One continuous body. Skin, shirt, trousers and feet are described as solid shapes, melted together, and
 // wrapped in a single surface. Clothing is a thicker, differently coloured part of that surface, so there is
 // nothing underneath that could poke through when somebody bends.
-import * as THREE from 'three';
+import * as THREE from '../../vendor/three.module.js';      // the full path, because background threads cannot use the short name
 import { V, clamp, ss, mix, profile, tube, blob, grid } from './shapes.js';
 import { HIP, KNEE, ANKLE, SH, ELBOW, WRIST, B, has, C, only, shoulderX } from './rig.js';
 

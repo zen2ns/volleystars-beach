@@ -27,6 +27,9 @@ export function sandHeight(x, z) {
   return h;
 }
 
+const TOWELS = [[3, -7.6, -6.2, '#ffd23f'], [10, -7.5, -4.9, '#19b8a6'], [6, -7.9, 3.7, '#ff8fc0'], [5, -7.6, 5.4, '#5ab8f0'], [8, 8.2, -9.5, '#ffd23f']];      // look, x, z, colour
+export const FANS = TOWELS.map((t) => t[0]);
+
 export class World {
   // staged: leaves the building to the caller, one of `steps` at a time, so a loading screen can keep moving.
   constructor(scene, renderer, staged = false) {
@@ -154,7 +157,7 @@ export class World {
   crowd() {
     // a few friends watching from the towels
     const shirt = (main) => ({ main, dark: '#3f8fb0', trim: '#ffffff' });
-    this.fans = [[3, -7.6, -6.2, '#ffd23f'], [10, -7.5, -4.9, '#19b8a6'], [6, -7.9, 3.7, '#ff8fc0'], [5, -7.6, 5.4, '#5ab8f0'], [8, 8.2, -9.5, '#ffd23f']].map(([l, x, z, c]) => {
+    this.fans = TOWELS.map(([l, x, z, c]) => {
       const f = new Character(LOOKS[l], shirt(c));
       f.root.position.set(x, sandHeight(x, z), z);
       f.root.rotation.y = Math.atan2(-x, -z * 0.4);
@@ -166,7 +169,7 @@ export class World {
 
   // Lines, posts and net for this team size.
   setCourt(size) {
-    if (this.court) { this.scene.remove(this.court); this.court.traverse((o) => o.isMesh && o.geometry.dispose()); }
+    if (this.court) { this.scene.remove(this.court); this.court.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); if (o.material.map) o.material.map.dispose(); } }); }
     const { w, l } = C.court.size[size], g = new THREE.Group(), { netTop, netBottom } = C.court;
     const tape = new Parts(), t = 0.09;
     const line = (x, z, a, b) => tape.add(new THREE.BoxGeometry(a, 0.03, b), '#2a5fa8', [x, 0.012, z]);

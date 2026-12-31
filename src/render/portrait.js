@@ -8,7 +8,10 @@ let stage, cam, target;
 
 export const portrait = (look) => done.get(look);
 
-export function takePortrait(renderer, look) {
+const BRIGHT = Uint8Array.from({ length: 256 }, (_, i) => 255 * Math.pow(i / 255, 1 / 2.2));
+
+// Resolves to the picture's address. Reads it back without making the game wait for the graphics card.
+export async function takePortrait(renderer, look) {
   if (done.has(look)) return done.get(look);
   if (!stage) {
     stage = new THREE.Scene(); cam = new THREE.PerspectiveCamera(13, W / H, 0.1, 20);
@@ -24,17 +27,18 @@ export function takePortrait(renderer, look) {
   cam.position.set(0, o.y + 0.16, o.z + 3.5); cam.lookAt(0, o.y + 0.08, 0);
   const color = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha(), shadows = renderer.shadowMap.autoUpdate;
   renderer.shadowMap.autoUpdate = false; renderer.setClearColor(0, 0); renderer.setRenderTarget(target); renderer.clear(); renderer.render(stage, cam);
-  renderer.readRenderTargetPixels(target, 0, 0, W, H, px);
+  const read = renderer.readRenderTargetPixelsAsync(target, 0, 0, W, H, px);
   renderer.setRenderTarget(null); renderer.setClearColor(color, alpha); renderer.shadowMap.autoUpdate = shadows;
   stage.remove(c.root); c.dispose();
+  await read;
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const x = cv.getContext('2d'), img = x.createImageData(W, H);
   for (let r = 0; r < H; r++) for (let i = 0; i < W * 4; i += 4) {         // flip, undo the edge blending with nothing, and brighten for the screen
     const s = (H - 1 - r) * W * 4 + i, d = r * W * 4 + i, a = px[s + 3];
-    for (let k = 0; k < 3; k++) img.data[d + k] = a ? 255 * Math.pow(Math.min(1, px[s + k] / a), 1 / 2.2) : 0;
+    for (let k = 0; k < 3; k++) img.data[d + k] = a ? BRIGHT[Math.min(255, Math.round(255 * px[s + k] / a))] : 0;
     img.data[d + 3] = a;
   }
   x.putImageData(img, 0, 0);
-  const url = cv.toDataURL('image/png'); done.set(look, url);
+  const url = URL.createObjectURL(await new Promise((ok) => cv.toBlob(ok))); done.set(look, url);
   return url;
 }

@@ -4,8 +4,8 @@ import { CONFIG as C } from './config.js';
 import { LOOKS, TEAMS } from './looks.js';
 import { Match, DT } from './sim/match.js';
 import { botInput } from './sim/bot.js';
-import { World } from './render/world.js';
-import { Character, STILL, prepare, isBuilt } from './render/character.js';
+import { World, FANS } from './render/world.js';
+import { Character, STILL, prepare, isBuilt, dismiss } from './render/character.js';
 import { B } from './render/rig.js';
 import { portrait, takePortrait } from './render/portrait.js';
 import { draft } from './sim/stats.js';
@@ -34,19 +34,22 @@ const loading = (share, words) => {
   window.loadTo(share, words);
   return new Promise((ok) => { requestAnimationFrame(() => setTimeout(ok)); setTimeout(ok, 80); });       // the timer is for hidden tabs, which never draw
 };
+// Everybody in the first match and the people watching are made in the background meanwhile.
+let firstDraft = draft(LOOKS, settings.look, settings.teamSize);
+const cast = [...new Set([settings.look, ...firstDraft, ...FANS])].map((i) => LOOKS[i]);
+prepare(cast, 0);
 await loading(0.3, 'Raking the sand');
 const world = new World(scene, renderer, true);
-const WORDS = ['Raking the sand', 'Filling the sea', 'Planting palm trees', 'Seating the crowd', 'Warming up the players'];
-for (let i = 0; i < world.steps.length; i++) { world.steps[i](); await loading(0.36 + i * 0.07, WORDS[i]); }
+const WORDS = ['Raking the sand', 'Raking the sand', 'Filling the sea', 'Planting palm trees', 'Seating the crowd'];
+const [crowd] = world.steps.splice(-1);
+for (let i = 0; i < world.steps.length; i++) { world.steps[i](); prepare(cast, 0); await loading(0.36 + i * 0.07, WORDS[i + 1]); }
 const post = new Post(renderer);
 const fx = new Effects(scene);
 const rig = new CameraRig(camera);
 const input = new Input(canvas);
 
-// Everybody in the first match is made here, a little at a time.
-let firstDraft = draft(LOOKS, settings.look, settings.teamSize);
-const cast = [settings.look, ...firstDraft].map((i) => LOOKS[i]);
-while (!cast.every(isBuilt)) { prepare(cast, 40); await loading(0.64 + 0.28 * cast.filter(isBuilt).length / cast.length); }
+while (!cast.every(isBuilt)) { prepare(cast, 40); await loading(0.6 + 0.32 * cast.filter(isBuilt).length / cast.length, 'Warming up the players'); }
+crowd();
 
 const hero = new Character(LOOKS[settings.look], TEAMS[0]);     // the one standing beside the menu
 hero.root.position.set(0.75, 0, 13.2); hero.root.rotation.y = -0.45;
@@ -198,7 +201,7 @@ function draw(dt) {
     return { x: at.x, y: at.y + 0.33 * c.look.height, z: at.z, k: Math.min(1, t / 0.2, Math.max(0, (T - t) / 0.2)) };
   }), time);
   if (dt > 0) dig(dt);
-  hero.pose(STILL, dt, time);
+  if (hero.root.visible) hero.pose(STILL, dt, time);
   world.update(dt, time);
 
   if (state === 'menu') rig.menu(time, hero.root);
@@ -306,6 +309,7 @@ function arrow(rally) {
   ui.ballArrow({ x: W / 2 + Math.cos(a) * s, y: H / 2 - Math.sin(a) * s, r: Math.PI / 2 - a });
 }
 
+let posing = false;                              // a card picture is being taken
 function advance(real, show = true) {
   let dt = Math.min(real, 0.1);
   if (state === 'pause') { draw(0); return; }
@@ -325,8 +329,8 @@ function advance(real, show = true) {
   if (show) draw(dt);
   if (state === 'menu') {                            // get everybody, and their pictures, ready while the menu is up
     prepare(LOOKS, 5);
-    const i = [settings.look, ...LOOKS.keys()].find((k) => isBuilt(LOOKS[k]) && !portrait(LOOKS[k]));
-    if (i !== undefined) ui.picture(i, takePortrait(renderer, LOOKS[i]));
+    const i = posing ? undefined : [settings.look, ...LOOKS.keys()].find((k) => isBuilt(LOOKS[k]) && !portrait(LOOKS[k]));
+    if (i !== undefined) { posing = true; takePortrait(renderer, LOOKS[i]).then((url) => { ui.picture(i, url); posing = false; if (LOOKS.every(portrait)) dismiss(); }); }
   }
 }
 

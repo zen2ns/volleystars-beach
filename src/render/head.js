@@ -1,5 +1,5 @@
 // Faces, hair and headwear, built from a LOOKS entry.
-import * as THREE from 'three';
+import * as THREE from '../../vendor/three.module.js';      // the full path, because background threads cannot use the short name
 import { V, clamp, ss, mix, g2, profile, tube, grid, sculpt, sheet, band, blob, hoop } from './shapes.js';
 import { HEAD, HS, B, has, C, only } from './rig.js';
 

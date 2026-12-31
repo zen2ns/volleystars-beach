@@ -30,6 +30,7 @@ WASD move, mouse left/right turns your view and aims, left click hit (hold S to 
 - `tests/cover.html`: how often a blocked ball is kept up, by where it goes (`?you=1`: with a person on the team).
 - `tests/lean.html`: who gets passes (by control) and sets (by strength).
 - `tests/cast.html`: takes the picture of the friends for the loading screen (`assets/cast.webp`). Run it again after changing how they look or adding some.
+- `tests/soak.html`: plays the real game at normal speed in every team size, through pause, restart and quit, and lists slow frames, errors and memory (`?secs=`, `?sizes=2,6`, `?q=low`).
 - `tests/draft.html`: checks that friends fill both teams before anybody made up gets a place.
 - `tests/cost.html`: what each picture effect costs on the graphics card. `tests/look.html`: a still for comparing sharpness (`?scale=0.7`).
 - `tests/block.html`: you block and keep clicking; nobody may hit the ball twice in a row (`?soft=1` for the other button).

@@ -1,0 +1,30 @@
+<!doctype html><meta charset="utf-8"><title>Long play test</title><style>body{margin:0;font:13px/1.5 monospace;white-space:pre}</style><body><script type="module">
+// Plays the real game at normal speed in every team size, through the menu, pause, restart and quit, and reports slow frames, errors,
+// broken numbers and anything left behind in memory. ?secs= seconds of play per size (6), ?sizes=2,4,6, ?q=high|low
+const q = new URLSearchParams(location.search), secs = +q.get('secs') || 6, out = [], wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const f = document.createElement('iframe'); f.style.cssText = 'border:0;width:1280px;height:800px;display:block'; const saved = localStorage.getItem('sandy-spike-settings');
+f.src = '../?bot=1&seed=' + (q.get('seed') || 3); document.body.append(f);
+const errs = []; const t0 = performance.now();
+while (!f.contentWindow.game || f.contentDocument.body.classList.contains('loading')) { await wait(20); if (f.contentWindow && !f.contentWindow.hooked && f.contentWindow.location.href !== 'about:blank') { const w = f.contentWindow; w.hooked = 1; w.addEventListener('error', (e) => errs.push(e.message)); w.addEventListener('unhandledrejection', (e) => errs.push('' + e.reason)); const ce = w.console.error; w.console.error = (...a) => { errs.push(a.join(' ').slice(0, 200)); ce(...a); }; } }
+const w = f.contentWindow, g = w.game, p95 = (t, k) => (t.sort((a, b) => a - b)[Math.floor(t.length * k)] || 0).toFixed(0); g.setQuality(q.get('q') || 'high');
+out.push(`ready after ${Math.round(performance.now() - t0)} ms`);
+const watch = async (name, ms) => {                 // time between drawn frames
+  const t = [], slow = []; let last = 0, on = true; const s0 = performance.now(); let bad = 0;
+  const tick = (n) => { if (!on) return; if (last) { t.push(n - last); if (n - last > 50) slow.push(`${Math.round(n - last)}@${((n - s0) / 1000).toFixed(1)}s(${g.match.phase})`); } last = n; const m = g.match; if ([m.ball, ...m.players].some((o) => !isFinite(o.x + o.y + o.z))) bad++; w.requestAnimationFrame(tick); };
+  w.requestAnimationFrame(tick); await wait(ms); on = false;
+  const i = g.renderer.info; out.push(`${name.padEnd(22)} frames ${t.length}, middle ${p95(t, 0.5)} ms, slow 5% ${p95(t, 0.95)}, worst ${p95(t, 1 - 1e-9)}, over 50 ms: ${slow.length} ${slow.slice(0, 6).join(' ')} | picture ${g.post.scale.toFixed(2)} | shapes ${i.memory.geometries} pictures ${i.memory.textures} programs ${i.programs.length} heap ${Math.round((w.performance.memory?.usedJSHeapSize || 0) / 1e6)} MB${bad ? ' BROKEN NUMBERS ' + bad : ''}`);
+};
+const sizes = (q.get('sizes') || '2,3,4,5,6').split(',');
+await watch('menu', 2500);
+for (const size of sizes) {
+  g.settings.teamSize = +size; const a = performance.now(); g.start(); out.push(`start ${size}v${size}: ${Math.round(performance.now() - a)} ms`);
+  await watch(`${size}v${size}`, secs * 1000);
+  const d = f.contentDocument; d.getElementById('pauseBtn').click(); await wait(80); if (g.state !== 'pause') out.push('pause did not work: ' + g.state);
+  d.getElementById('restart').click(); await wait(300); if (g.state !== 'play') out.push('restart did not work: ' + g.state);
+  d.getElementById('pauseBtn').click(); await wait(50); d.getElementById('quit').click(); await wait(200); if (g.state !== 'menu') out.push('quit did not work: ' + g.state);
+}
+await watch('menu again', 2000);
+if (saved) localStorage.setItem('sandy-spike-settings', saved);
+out.push(errs.length ? 'ERRORS: ' + [...new Set(errs)].slice(0, 8).join(' | ') : 'no errors');
+window.result = out.join('\n'); f.remove(); document.body.textContent = window.result;
+</script>

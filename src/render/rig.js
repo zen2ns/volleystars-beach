@@ -1,5 +1,5 @@
 // The skeleton everybody shares: where the joints are and which bones move which part.
-import * as THREE from 'three';
+import * as THREE from '../../vendor/three.module.js';      // the full path, because background threads cannot use the short name
 import { ss } from './shapes.js';
 
 export const HIP = 0.84, KNEE = 0.45, ANKLE = 0.085, WAIST = 0.98, SH = [0.17, 1.325], ELBOW = 1.07, WRIST = 0.825, NECK = 1.43;
