@@ -123,6 +123,9 @@ export const CONFIG = {
     spikeY: 2.95,         // ball height the AI spikes at
     serveY: 2.2,
     setY: 2.05,           // ball height for an overhead set
+    // Who gets the ball leans on their card, but luck still has a say: how much 5 points of control count when picking who to pass to,
+    // and 5 points of strength when picking who to set, against a random 0 to 1. `you`: the same for how often you are the one set.
+    lean: { control: 0.7, strength: 0.7, you: 0.25, mine: 0.4 },
     setterZ: 1.5,         // distance from the net the first pass aims for
     attackZ: 1.6,         // the best distance from the net for a set: a step off it. Setters aim here
     setOff: 0.5,          // how far sets stray from that, closer or deeper, for an average setter

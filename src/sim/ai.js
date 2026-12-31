@@ -94,6 +94,7 @@ export function planTouch(m, { noAttack = false, not = null } = {}) {
     if (pick.close && pick.soft && pick.slack >= 0) score += 0.4;      // it is coming at them: nobody else runs across for it
     if (p.human && nth === 1) score += C.human.receiveBias;
     if (nth === 2 && m.size > 2 && isFront(m, p)) score += 0.2;
+    if (nth === 2 && p === m.passFor && pick.slack >= 0) score += S.lean.mine;
     if (nth === 3 && p === m.setFor) score += 2;
     const one = { ...pick, score, player: p, dist: hyp(pick.x - p.x, pick.z - p.z) };
     could.push(one);
@@ -114,6 +115,7 @@ export function planTouch(m, { noAttack = false, not = null } = {}) {
   best.team = team;
   best.nth = nth;
   best.start = m.time + (own ? best.player.skill.react * 0.4 + m.shock : best.player.skill.react) + (m.struck !== null ? P.surprise : 0) + stuffed;
+  if (nth === 1) best.setter = chooseSetter(m, best.player);
   m.plan = best;
 
   if (best.kind === 'attack') {
@@ -138,17 +140,31 @@ export function planTouch(m, { noAttack = false, not = null } = {}) {
 // ------------------------------------------------------------------ choosing shots
 
 // Picks who gets the set and where along the net it goes.
+// Who a pass should go to: somebody at the front, more often one with good control.
+export function chooseSetter(m, passer) {
+  const free = passer.team.players.filter((q) => q !== passer && !q.dazed), front = free.filter((q) => isFront(m, q));
+  const from = front.length > 1 || (front.length && m.size > 4) ? front : free.filter((q) => !q.human || isFront(m, q));
+  let best = null, top = -9;
+  for (const q of from) {
+    const score = m.rng() + S.lean.control * q.edge.control + (isFront(m, q) ? 0.5 : 0);
+    if (score > top) { top = score; best = q; }
+  }
+  return best;
+}
+
 export function chooseSet(m, p, aim) {
   const w = m.court.w, side = p.side;
   // A computer setter shares the ball: mostly you, but never every time, and never a long wait either.
   const H = C.human, you = m.size > 2 && !p.human ? p.team.players.find((q) => q.human) : null;
-  const toYou = you && !you.dive && (m.setRun <= -H.setRunOthers || (m.setRun < H.setRunYou && m.rng() < H.setShare));
+  const others = p.team.players.filter((q) => q !== p && q !== you);
+  const share = you ? clamp(H.setShare + S.lean.you * (you.edge.strength - others.reduce((a, q) => a + q.edge.strength, 0) / Math.max(1, others.length)), 0.4, 0.8) : 0;
+  const toYou = you && !you.dive && (m.setRun <= -H.setRunOthers || (m.setRun < H.setRunYou && m.rng() < share));
   let best = null;
   for (const q of p.team.players) {
     if (q === p || (you && (q === you) !== toYou)) continue;
     let x = clamp(q.x, -w * 0.72, w * 0.72);
     if (m.size > 2) x = clamp(basePos(m, q).x, -w * 0.72, w * 0.72);
-    let score = m.rng() + (isFront(m, q) ? 0.8 : 0) - 0.16 * hyp(q.x - x, q.z - side * S.attackZ);
+    let score = m.rng() + S.lean.strength * q.edge.strength + (isFront(m, q) ? 0.8 : 0) - 0.16 * hyp(q.x - x, q.z - side * S.attackZ);
     if (q.dazed) score -= 2;
     if (aim) score -= Math.abs(aim.x - x) * 0.6;          // you steer your sets with your aim
     if (!best || score > best.score) best = { score, player: q, x };
@@ -302,10 +318,11 @@ function holdPosition(m, p, pl) {
   if (m.phase === 'rally' && m.time > 0 && pl) {
     if (pl.team === p.team) {
       if (pl.nth === 1) {
-        // nearest free player drifts to the setting spot
+        // whoever the pass is meant for drifts to their setting spot
         const free = p.team.players.filter((q) => q !== pl.player && !q.human);
         const near = free.sort((a, b) => Math.abs(basePos(m, a).z) - Math.abs(basePos(m, b).z) || a.id - b.id)[0];
-        if (near === p) { x = p.side * 0.4; z = p.side * 2; }
+        const to = pl.setter && !pl.setter.human ? pl.setter : near;
+        if (to === p) { x = m.passX(p); z = p.side * 2; }
       } else if (pl.nth === 2 && pl.kind !== 'set') {
         x = base.x * 0.55 + pl.x * 0.45;                  // a scramble: come closer, the next one could go anywhere
         z = p.side * clamp((base.z * 0.5 + pl.z * 0.5) * p.side, 2.4, m.court.l);

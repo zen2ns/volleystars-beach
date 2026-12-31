@@ -6,7 +6,7 @@
 import { CONFIG as C } from '../config.js';
 import { DT, stepBall, predict, arc, drive, hurry } from './ball.js';
 import { edges, skillFor } from './stats.js';
-import { aiTick, missChance, planTouch, coverForHuman, chooseSet, chooseShot, basePos } from './ai.js';
+import { aiTick, missChance, planTouch, coverForHuman, chooseSet, chooseSetter, chooseShot, basePos } from './ai.js';
 
 export { DT };
 const P = C.player, S = C.shot, X = C.stats, R = C.ball.r;
@@ -118,6 +118,7 @@ export class Match {
     this.phase = 'ready';
     this.phaseT = 0;
     this.plan = null;
+    this.passFor = null;                   // who the pass was meant for
     this.setFor = null;                    // (setRun, who got the last few sets, carries over between points)
     this.blockers = [];
     this.touches = 0; this.shock = 0;
@@ -463,7 +464,9 @@ export class Match {
       done = 'over';
     } else if (nth === 1) {
       mess = this.messOf(p, q, speedIn, how2);
-      const to = { x: side * 0.4 + this.gauss() * err * 1.7, y: 1.95, z: side * S.setterZ };
+      const meant = this.plan && this.plan.setter;
+      this.passFor = meant && meant !== p && meant.team === p.team && !meant.dazed ? meant : chooseSetter(this, p);
+      const to = { x: (this.passFor ? this.passX(this.passFor) : side * 0.4) + this.gauss() * err * 1.7, y: 1.95, z: side * S.setterZ };
       to.z += side * Math.abs(this.gauss()) * err * 1.7 - side * err * 0.35;
       this.sendMessy(b, to, side, mess, this.loft(p, 'pass', q));
       done = 'pass';
@@ -491,6 +494,9 @@ export class Match {
     this.registerTouch(p, done, q, mess);
     if (robbed) { robbed.thief = p; this.feel(robbed, 'angry'); this.emit('steal', { player: p, from: robbed }); }
   }
+
+  // Where across the net a pass meant for this player goes: their side of the court, but not so wide that the set gets awkward.
+  passX(q) { return q.side * 0.4 + (basePos(this, q).x - q.side * 0.4) * 0.55; }
 
   // How messy this first touch comes off (see shot.mess in config.js).
   messOf(p, q, speed, { run = 0, away = 0 }) {
