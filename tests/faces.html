@@ -1,0 +1,23 @@
+<!doctype html><meta charset="utf-8"><title>Expressions</title>
+<style>body{margin:0;background:#bfe6ea}canvas{display:block}</style>
+<script type="importmap">{ "imports": { "three": "../vendor/three.module.js" } }</script>
+<script type="module">
+// Rows: four people (?from=0). Columns: resting, watching, concentrating, effort, "Mine!", cheering, frowning.
+import * as THREE from 'three';
+import { Character, STILL } from '../src/render/character.js';
+import { LOOKS, TEAMS } from '../src/looks.js';
+const from = +new URLSearchParams(location.search).get('from') || 0, g = { ...STILL };
+const list = [g, { ...g, ready: 1 }, { ...g, ready: 1, intent: { kind: 'set', left: 0.6 } }, { ...g, anim: 'spike', animT: 0.1 }, { ...g, call: 0.1 }, { ...g, anim: 'cheer', mood: 0 }, { ...g, anim: 'sad', mood: 0 }];
+const r = new THREE.WebGLRenderer({ antialias: true }); r.setSize(1600, 1000); r.setScissorTest(true); document.body.append(r.domElement);
+const w = 1600 / list.length, h = 250, t0 = performance.now();
+for (let j = 0; j < 4; j++) list.forEach((p, i) => {
+  const c = new Character(LOOKS[from + j], TEAMS[0]), s = new THREE.Scene(); s.background = new THREE.Color('#2a3350'); c.phase = 0; c.habit = 4; c.habitT = 99;
+  for (let k = 0; k < 40; k++) c.pose(p, 0.03, 0);
+  for (const b of c.bones.slice(0, 3)) b.rotation.set(0, 0, 0);
+  s.add(new THREE.HemisphereLight('#e6f6ff', '#f2c98d', 1.55), c.root); const d = new THREE.DirectionalLight('#fff0d2', 2.3); d.position.set(-4, 8, 7); s.add(d);
+  c.root.updateMatrixWorld(true); const o = new THREE.Vector3(); c.bones[2].getWorldPosition(o); o.y += 0.18;
+  const cam = new THREE.PerspectiveCamera(6, w / h, 0.1, 50); cam.position.set(0.5, o.y + 0.05, o.z + 4.4); cam.lookAt(o);
+  const y = (3 - j) * h; r.setViewport(i * w, y, w, h); r.setScissor(i * w, y, w, h); r.render(s, cam);
+});
+document.title = `${(performance.now() - t0).toFixed(0)} ms`; console.log(document.title);
+</script>

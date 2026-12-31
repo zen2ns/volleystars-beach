@@ -1,0 +1,31 @@
+<!doctype html><meta charset="utf-8"><title>Sets and the net</title><style>body{font:14px/1.6 monospace;padding:20px;white-space:pre-wrap}</style><body>running...
+<script type="module">
+// Where sets land for setters with poor, average and good control, and how spikes do by distance from the net.
+import { Match } from '../src/sim/match.js'; import { botInput } from '../src/sim/bot.js';
+const out = [], bands = ['under 1.2 m', '1.2 to 2.0 m', '2.0 to 2.8 m', 'over 2.8 m'], pct = (a, b) => `${b ? Math.round(100 * a / b) : 0}%`.padStart(4);
+for (const you of [false, true]) {
+  const all = bands.map(() => ({ n: 0, kill: 0, touched: 0, stuffed: 0, out: 0, speed: 0 }));
+  for (const ctl of [2, 5, 9]) {
+    const zs = [], t0 = performance.now();
+    for (let s = 0; performance.now() - t0 < 1100; s++) {
+      const m = new Match({ size: 3, seed: 70 + s, human: you, cards: Array(6).fill([5, ctl, 5, 5]) }), st = {}; let cur = null, n = 0;
+      while (m.phase !== 'over' && n++ < 1e5) {
+        m.step(you ? botInput(m, st) : undefined);
+        for (const e of m.events) {
+          if (e.type === 'hit') {
+            if (e.kind === 'set' && m.plan) zs.push(Math.abs(m.plan.z));
+            if (e.kind === 'block' && cur) { cur.touched++; cur.wasBlocked = 1; } else cur = null;
+            if (e.kind === 'spike' && (!you || e.player.human)) { const z = Math.abs(e.z); cur = all[z < 1.2 ? 0 : z < 2 ? 1 : z < 2.8 ? 2 : 3]; cur.n++; cur.speed += e.speed; }
+          }
+          if (e.type === 'point' && cur) { if (e.reason === 'kill') cur.kill++; else if (e.reason === 'block') cur.stuffed++; else if (e.reason === 'out') cur.out++; cur = null; }
+        }
+        m.events.length = 0;
+      }
+    }
+    if (!you) out.push(`control ${ctl}: ${pct(zs.filter((z) => z < 1.2).length, zs.length)} too tight, ${pct(zs.filter((z) => z >= 1.2 && z < 2).length, zs.length)} good, ${pct(zs.filter((z) => z >= 2).length, zs.length)} deep`);
+    await new Promise((r) => setTimeout(r));
+  }
+  out.push('', you ? 'your spikes' : 'computer spikes', ...all.map((b, i) => `${bands[i].padEnd(13)} ${String(b.n).padStart(5)} hit  kill ${pct(b.kill, b.n)}  block touched ${pct(b.touched, b.n)}  blocked for a point ${pct(b.stuffed, b.n)}  out ${pct(b.out, b.n)}  ${(b.speed / b.n).toFixed(1)} m/s`));
+}
+document.body.textContent = window.result = out.join('\n');
+</script>

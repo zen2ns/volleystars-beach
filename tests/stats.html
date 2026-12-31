@@ -1,0 +1,19 @@
+<!doctype html><meta charset="utf-8"><title>What stats do</title><style>body{font:14px/1.6 monospace;padding:20px;white-space:pre-wrap}</style><body>running...
+<script type="module">
+// Two teams of computer players, all average (5). Then one team gets a 9 or a 2 in one stat: how often does it win?
+// Then every person in turn: a whole team of them against an average team. ?n= matches each, ?part=stats|people|you
+const q = new URLSearchParams(location.search), n = +q.get('n') || 60, out = [], jobs = [], part = q.get('part') || 'stats';
+const { LOOKS } = await import('../src/looks.js'), names = ['strength', 'control', 'speed', 'perception'];
+if (part === 'stats' || part === 'you') { for (const v of [5, 2, 9]) for (let k = 0; k < 4; k++) { if (v === 5 && k) continue; const c = [5, 5, 5, 5]; c[k] = v; jobs.push({ name: v === 5 ? 'all 5' : `${names[k]} ${v}`, card: c }); } }
+else LOOKS.forEach((l) => jobs.push({ name: `${l.name} (${l.stats.reduce((a, b) => a + b)})`, card: l.stats }));
+jobs.forEach((j, id) => Object.assign(j, { id, n, you: part === 'you' }));
+const code = `import { Match } from '${new URL('../src/sim/match.js', location.href)}'; import { botInput } from '${new URL('../src/sim/bot.js', location.href)}';
+onmessage = (e) => { const { card, n, you, id } = e.data; let w = 0, pf = 0, pa = 0, sp = 0, sn = 0, kills = 0, blocks = 0, aces = 0;
+  for (let s = 0; s < n; s++) { const cards = you ? [card] : [card, card, card], st = {}, m = new Match({ size: 3, difficulty: 'medium', seed: 900 + s, human: you, cards }); let g = 0;
+    while (m.phase !== 'over' && g++ < 150000) { m.step(you ? botInput(m, st) : undefined); for (const e of m.events) if (e.type === 'hit' && e.kind === 'spike' && (you ? e.player.human : e.player.team.i === 0)) { sp += e.speed; sn++; } m.events.length = 0; }
+    w += m.winner === 0; pf += m.teams[0].score; pa += m.teams[1].score; for (const p of you ? [m.human] : m.teams[0].players) { kills += p.stats.kills; blocks += p.stats.blocks; aces += p.stats.aces; } }
+  postMessage({ id, w, pf, pa, sp: sp / sn, kills: kills / n, blocks: blocks / n, aces: aces / n }); };`;
+const src = URL.createObjectURL(new Blob([code], { type: 'text/javascript' })), todo = [...jobs];
+await Promise.all(Array.from({ length: Math.min(6, Math.max(1, navigator.hardwareConcurrency - 2)) }, () => new Promise((ok) => { const w = new Worker(src, { type: 'module' }); const next = () => { const j = todo.shift(); if (j) w.postMessage(j); else { w.terminate(); ok(); } }; w.onerror = (e) => { document.body.textContent = e.message; }; w.onmessage = (e) => { const r = e.data; out[r.id] = `${jobs[r.id].name.padEnd(14)} wins ${(100 * r.w / n).toFixed(0)}%  points ${(r.pf / n).toFixed(1)}-${(r.pa / n).toFixed(1)}  spike ${r.sp.toFixed(1)} m/s  kills ${r.kills.toFixed(1)}  blocks ${r.blocks.toFixed(1)}  aces ${r.aces.toFixed(1)}`; next(); }; next(); })));
+document.body.textContent = out.join('\n'); window.result = out;
+</script>

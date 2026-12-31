@@ -1,0 +1,16 @@
+<!doctype html><meta charset="utf-8"><title>Close-up</title><style>body{margin:0}canvas{display:block}</style>
+<script type="importmap">{ "imports": { "three": "../vendor/three.module.js" } }</script>
+<script type="module">
+// One person's head and neck from eight sides, to look for things poking through each other. ?who=Noah&nod=0.4&y=1.5 (height to look at)&fov=9
+import * as THREE from 'three';
+import { Character, STILL } from '../src/render/character.js';
+import { LOOKS, TEAMS } from '../src/looks.js';
+const q = new URLSearchParams(location.search), l = LOOKS.find((x) => x.name === (q.get('who') || 'Noah')), W = 1600, H = 1000, w = W / 4, h = H / 2;
+const r = new THREE.WebGLRenderer({ antialias: true }); r.setSize(W, H); r.setScissorTest(true); document.body.append(r.domElement);
+const s = new THREE.Scene(); s.background = new THREE.Color('#2a3350'); const c = new Character(l, TEAMS[0]);
+s.add(new THREE.HemisphereLight('#e6f6ff', '#f2c98d', 1.8), c.root); const d = new THREE.DirectionalLight('#fff0d2', 2); s.add(d);
+c.habit = 4; c.habitT = 99; for (let k = 0; k < 40; k++) c.pose(STILL, 0.05, 0);
+c.bones[2].rotation.x += +(q.get('nod') || 0); c.bones[2].rotation.y += +(q.get('turn') || 0); c.root.updateMatrixWorld(true);
+const cam = new THREE.PerspectiveCamera(+(q.get('fov') || 9), w / h, 0.1, 50), y = +(q.get('y') || 1.5) * l.height;
+[0, 0.5, 1, 1.57, 2.4, 3.14, -1.57, -0.7].forEach((a, i) => { cam.position.set(Math.sin(a) * 3.4, y + 0.15, Math.cos(a) * 3.4); cam.lookAt(0, y, 0); d.position.copy(cam.position).add(new THREE.Vector3(-1, 2, 0)); const x = (i % 4) * w, v = i < 4 ? h : 0; r.setViewport(x, v, w, h); r.setScissor(x, v, w, h); r.render(s, cam); });
+</script>

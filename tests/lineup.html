@@ -1,0 +1,23 @@
+<!doctype html><meta charset="utf-8"><title>Character line-up</title>
+<style>body{margin:0;background:#bfe6ea}canvas{display:block}</style>
+<script type="importmap">{ "imports": { "three": "../vendor/three.module.js" } }</script>
+<script type="module">
+// Every look side by side. ?face=1 for close-ups. Handy when adding people from photos.
+import * as THREE from 'three';
+import { Character, STILL } from '../src/render/character.js';
+import { LOOKS, TEAMS } from '../src/looks.js';
+const only = new URLSearchParams(location.search).get('from') || 0, face = new URLSearchParams(location.search).has('face'), W = 1600, H = 1000;
+const r = new THREE.WebGLRenderer({ antialias: true }); r.setSize(W, H); r.setPixelRatio(devicePixelRatio); r.setScissorTest(true); r.setClearColor('#bfe6ea');
+document.body.append(r.domElement);
+const back = new URLSearchParams(location.search).has('back'), some = +new URLSearchParams(location.search).get('n') || LOOKS.length, cols = some > 4 ? 8 : 4, w = W / cols, h = some > 4 ? H / 2 : H;
+LOOKS.slice(+only, +only + some).forEach((l, i) => {
+  const s = new THREE.Scene(); s.background = new THREE.Color('#2a3350'); const c = new Character(l, TEAMS[i % 2]);
+  s.add(new THREE.HemisphereLight('#e6f6ff', '#f2c98d', 1.55));
+  const d = new THREE.DirectionalLight('#fff0d2', 2.3); d.position.set(-4, 8, 7); s.add(d, c.root);
+  c.root.rotation.y = back ? Math.PI - 0.5 : -0.3; c.habit = 4; c.habitT = 99; for (let k = 0; k < 40; k++) c.pose(STILL, 0.05, 0);
+  const cam = new THREE.PerspectiveCamera(face ? 12 : 29, w / h, 0.1, 50), y = (face ? 1.56 : 0.88) * l.height;
+  cam.position.set(0, y + 0.1, 4.2); cam.lookAt(0, y, 0);
+  const x = (i % cols) * w, y0 = some > 4 && i < cols ? h : 0;
+  r.setViewport(x, y0, w, h); r.setScissor(x, y0, w, h); r.render(s, cam);
+});
+</script>

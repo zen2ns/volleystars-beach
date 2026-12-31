@@ -1,0 +1,24 @@
+<!doctype html><meta charset="utf-8"><title>Pose sheet</title>
+<style>body{margin:0;background:#bfe6ea}canvas{display:block}</style>
+<script type="importmap">{ "imports": { "three": "../vendor/three.module.js" } }</script>
+<script type="module">
+// Every move from the side, for checking joints. ?close=0 or 6: six moves, larger. ?back=1: from behind. ?who=3: other people.
+import * as THREE from 'three';
+import { Character, STILL } from '../src/render/character.js';
+import { LOOKS, TEAMS } from '../src/looks.js';
+const r = new THREE.WebGLRenderer({ antialias: true }); r.setSize(1600, 1000); r.setScissorTest(true); document.body.append(r.domElement);
+const g = { ...STILL, calm: 0 }, air = { ...g, grounded: false }, ball = (f, y, s = 0) => ({ f, s, y });
+const q = new URLSearchParams(location.search), all = [{ ...g, ready: 1, ball: ball(5, 3) }, { ...g, vf: 5, ready: 1 }, { ...g, vs: 2.4, ready: 1, ball: ball(4, 2) }, { ...g, ready: 1, intent: { kind: 'bump', left: 0.06 }, ball: ball(0.5, 1.05) }, { ...g, anim: 'bump', animT: 0.2, ball: ball(0.8, 1.9) }, { ...g, ready: 1, intent: { kind: 'set', left: 0.06 }, ball: ball(0.25, 2.05) }, { ...air, air: 'jump', vy: 2, ball: ball(3, 4) },
+  { ...air, air: 'attack', vy: 1, ball: ball(0.7, 3) }, { ...air, air: 'attack', vy: -1, anim: 'spike', animT: 0.02, ball: ball(0.5, 2.4) }, { ...air, air: 'block', blocking: true }, { ...g, anim: 'dive', animT: 0.3, ball: ball(1, 0.5) }, { ...g, anim: 'sad', mood: 1 }];
+const list = q.has('close') ? all.slice(+q.get('close'), +q.get('close') + 6) : all;
+list.forEach((p, i) => {
+  const s = new THREE.Scene(); s.background = new THREE.Color('#bfe0e4');
+  const c = new Character(LOOKS[(i * 5 + (+q.get('who') || 0)) % LOOKS.length], TEAMS[i % 2]);
+  s.add(new THREE.HemisphereLight('#e6f6ff', '#f2c98d', 1.55), c.root);
+  const d = new THREE.DirectionalLight('#fff0d2', 2.3); d.position.set(3, 8, 7); s.add(d);
+  const f = new THREE.Mesh(new THREE.PlaneGeometry(9, 9).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#fbdc9c' })); s.add(f);
+  c.root.rotation.y = q.has('back') ? 2.6 : 0.9; for (let k = 0; k < 40; k++) c.pose(p, 0.021, 0.2);
+  const cam = new THREE.PerspectiveCamera(34, 266 / 500, 0.1, 50); cam.position.set(0, 1.5, 6.2); cam.lookAt(0, 1.05, 0);
+  const big = q.has('close'), w = big ? 533 : 266, x = (i % (big ? 3 : 6)) * w, y = i < (big ? 3 : 6) ? 500 : 0; if (big) { cam.aspect = w / 500; cam.fov = 22; cam.updateProjectionMatrix(); } r.setViewport(x, y, w, 500); r.setScissor(x, y, w, 500); r.render(s, cam);
+});
+</script>

@@ -1,0 +1,20 @@
+<!doctype html><meta charset="utf-8"><title>Volleyball rules tests</title>
+<style>body{font:14px/1.5 monospace;padding:20px;white-space:pre-wrap}</style><body>running...
+<script type="module">
+// Runs every mode, difficulty and team size, spread over a few workers. ?n= matches of each.
+const n = Number(new URLSearchParams(location.search).get('n')) || 4;
+const jobs = [];
+for (const mode of ['ai', 'bot', 'idle']) for (const difficulty of ['easy', 'medium', 'hard']) for (const size of [2, 3, 4, 5, 6]) jobs.push({ id: jobs.length, mode, difficulty, size, n });
+const out = [], todo = [...jobs], t0 = performance.now();
+const workers = Math.min(10, Math.max(1, (navigator.hardwareConcurrency || 4) - 2));
+await Promise.all(Array.from({ length: workers }, () => new Promise((done, fail) => {
+  const w = new Worker('./worker.js', { type: 'module' });
+  const next = () => { const j = todo.shift(); if (j) w.postMessage(j); else { w.terminate(); done(); } };
+  w.onmessage = (e) => { out[e.data.id] = e.data; next(); };
+  w.onerror = (e) => { document.body.textContent = 'worker failed: ' + e.message; fail(e); };
+  next();
+})));
+const fails = out.reduce((s, o) => s + o.fails, 0);
+document.body.textContent = `${fails ? fails + ' PROBLEMS' : 'ALL PASSED'} (${jobs.length * n} matches, ${((performance.now() - t0) / 1000).toFixed(1)}s)\n` + out.map((o) => o.line).join('\n');
+window.result = { fails };
+</script>

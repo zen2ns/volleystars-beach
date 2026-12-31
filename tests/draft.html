@@ -1,0 +1,18 @@
+<!doctype html><meta charset="utf-8"><title>Team picking test</title><body>running...
+<script type="module">
+// Friends must get every place before a made-up person does, nobody plays twice, and everybody gets a turn.
+import { LOOKS } from '../src/looks.js';
+import { draft } from '../src/sim/stats.js';
+const out = [], sum = (t) => t.reduce((s, i) => s + LOOKS[i].stats.reduce((a, b) => a + b), 0); let bad = 0;
+const check = (looks, name) => { for (const size of [2, 3, 4, 5, 6]) {
+  let gap = 0, runs = 0; const seen = new Set();
+  for (let me = 0; me < looks.length; me++) for (let k = 0; k < 6; k++) {
+    const who = draft(looks, me, size), others = who.slice(1), avail = looks.filter((l, i) => l.friend && i !== me).length;
+    if (who[0] !== me || who.length !== size * 2 || new Set(who).size !== who.length || others.filter((i) => looks[i].friend).length !== Math.min(avail, size * 2 - 1)) bad++;
+    others.forEach((i) => seen.add(i)); gap += Math.abs(sum(who.slice(0, size)) - sum(who.slice(size))); runs++;
+  }
+  out.push(`${name} ${size}v${size}: ${runs} drafts, average points gap ${(gap / runs).toFixed(1)}, different people seen ${seen.size}`);
+} };
+check(LOOKS, 'all friends'); check(LOOKS.map((l, i) => (i > 3 ? { ...l, friend: 0 } : l)), 'only 4 friends');
+document.body.innerText = (bad ? bad + ' PROBLEMS' : 'ALL PASSED') + '\n' + out.join('\n');
+</script>

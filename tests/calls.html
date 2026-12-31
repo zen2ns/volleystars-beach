@@ -1,0 +1,27 @@
+<!doctype html><meta charset="utf-8"><title>Who gets the ball</title><style>body{font:14px/1.6 monospace;padding:20px;white-space:pre-wrap}</style><body>running...
+<script type="module">
+// How often a ball is called yours although a teammate stands clearly nearer to it (sets meant for you don't count).
+import { Match } from '../src/sim/match.js';
+import { botInput } from '../src/sim/bot.js';
+const out = [];
+for (const size of [2, 3, 4, 6]) {
+  let yours = 0, wrong = 0, worst = 0, first = 0, firstYou = 0;
+  for (let s = 0; s < 8; s++) {
+    const m = new Match({ size, seed: 50 + s, difficulty: 'medium' }), st = {}; let last = null, n = 0;
+    while (m.phase !== 'over' && n++ < 60 * 60 * 30) {
+      m.step(botInput(m, st)); m.events.length = 0;
+      const pl = m.plan;
+      if (pl === last) continue; last = pl;
+      if (!pl || pl.leave || pl.team !== m.human.team) continue;
+      if (pl.nth === 1) { first++; if (pl.player.human) firstYou++; }
+      if (!pl.player.human || (pl.nth === 3 && m.setFor === m.human)) continue;
+      yours++;
+      const far = (p) => Math.hypot(pl.x - p.x, pl.z - p.z), mates = pl.team.players.filter((p) => !p.human && p !== m.lastPlayer && !p.dive);
+      const gap = far(m.human) - Math.min(9, ...mates.map(far));
+      if (gap > 0.6) { wrong++; worst = Math.max(worst, gap); }
+    }
+  }
+  out.push(`${size}v${size}: called yours ${yours}, a teammate clearly nearer ${wrong} (${(100 * wrong / yours).toFixed(0)}%), worst by ${worst.toFixed(1)} m | first balls that are yours ${(100 * firstYou / first).toFixed(0)}%`);
+}
+document.body.textContent = out.join('\n'); window.result = out;
+</script>

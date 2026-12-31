@@ -1,0 +1,30 @@
+# VolleyStars
+
+A 3D beach volleyball game for the browser. No build step: it is plain files, so any static host works.
+
+**Play locally:** double-click `play.cmd`. (Opening `index.html` directly will not work; browsers block modules from files.)
+
+## Controls
+WASD move, mouse left/right turns your view and aims, left click hit (hold S to drop it short) (hold and release to serve), right click tip or send over, Space jump and block, Shift dive, P pause.
+
+## Where to change things
+- `src/config.js`: court, speed, ball, timing and AI difficulty.
+- `src/looks.js`: every person, as plain data. Copy an entry to add someone.
+- `src/render/character.js`: how a look becomes a 3D person, and how they move.
+- `src/render/body.js`: the one-piece body and its clothes. `src/render/head.js`: faces and hair.
+- `src/sim/`: rules, ball and AI. Nothing in here draws.
+
+## Checks (with the game running locally)
+- `tests/index.html?n=6`: plays 270 matches across all sizes and difficulties.
+- `tests/lineup.html` (add `?face=1` for close-ups) and `tests/poses.html`: everyone, and every move.
+- `tests/stats.html`: how much each stat matters, and how the characters compare (`?part=people`, `?part=you`).
+- `tests/draft.html`: checks that friends fill both teams before anybody made up gets a place.
+- `tests/cost.html`: what each picture effect costs on the graphics card. `tests/look.html`: a still for comparing sharpness (`?scale=0.7`).
+- `tests/sets.html`: where sets land by control, and how spikes do by distance from the net.
+- `tests/close.html`: one head and neck from eight sides, to spot things poking through (`?who=Noah`).
+- `tests/calls.html`: how often a ball is called yours with a teammate nearer.
+- `tests/touch.html`: close-ups of real touches and high fives, with the gap between hand and ball.
+- `tests/spike.html` and `tests/faces.html`: the spike frame by frame, and everyone's expressions.
+- `tests/speed.html`: time to draw a 6v6 frame.
+
+three.js (MIT) and the Fredoka font (OFL) are in `vendor/` with their licences.

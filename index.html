@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VolleyStars: Beach Volleyball</title>
+<meta name="description" content="A 3D beach volleyball game, 2v2 up to 6v6, in your browser.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23ffd23f' stroke='%234a2b45' stroke-width='3'/%3E%3Cpath d='M4 12c8 0 14 4 18 16M28 12C20 10 12 12 6 24M16 2c4 6 4 10 0 14' fill='none' stroke='%234a2b45' stroke-width='2.5'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
+</head>
+<body class="in-menu">
+<canvas id="view" aria-label="Beach volleyball court"></canvas>
+
+<div id="hud" hidden>
+  <div id="score">
+    <div class="side you"><span class="serve"></span><b>You</b><i id="s0">0</i><span class="pips" id="p0"><u></u><u></u><u></u></span></div>
+    <div class="side them"><i id="s1">0</i><b>Rivals</b><span class="serve"></span><span class="pips" id="p1"><u></u><u></u><u></u></span></div>
+    <div id="target"></div>
+  </div>
+  <div class="corner">
+    <button id="pauseBtn" title="Pause (P)">Pause</button>
+  </div>
+  <div id="pop"></div>
+  <div id="cue"></div>
+  <div id="meter"><div class="zone"></div><div class="fill"></div></div>
+  <div id="ballArrow"><svg viewBox="0 0 40 40"><path d="M20 3 36 33 20 26 4 33Z" fill="#ffd23f" stroke="#4a2b45" stroke-width="4" stroke-linejoin="round"/></svg></div>
+  <div id="keys">
+    <span><kbd>WASD</kbd> move</span><span><kbd>Mouse left / right</kbd> look and aim</span><span><kbd>Left click</kbd> hit</span>
+    <span><kbd>Right click</kbd> tip / send over</span><span><kbd>Space</kbd> jump, block</span><span><kbd>Shift</kbd> dive</span>
+    <span><kbd>P</kbd> pause</span><span><kbd>H</kbd> hide this</span>
+  </div>
+</div>
+
+<main id="menu" class="sheet">
+  <h1><span>Volley</span><span>Stars</span></h1>
+  <div class="row"><label>Players per team</label><div class="seg" data-key="teamSize"><button data-v="2">2v2</button><button data-v="3">3v3</button><button data-v="4">4v4</button><button data-v="5">5v5</button><button data-v="6">6v6</button></div></div>
+  <div class="row"><label>Rivals</label><div class="seg" data-key="difficulty"><button data-v="easy">Easy</button><button data-v="medium">Medium</button><button data-v="hard">Hard</button></div></div>
+  <div class="row">
+    <div><label>First to (win by 2)</label><div class="seg" data-key="points"><button data-v="7">7</button><button data-v="11">11</button><button data-v="15">15</button><button data-v="21">21</button></div></div>
+  </div>
+  <div class="row"><label>You are <small>(click the card to see everyone)</small></label><div class="picker"><button id="prevLook" aria-label="Previous character"><svg viewBox="0 0 20 20"><path d="M13 3 6 10l7 7"/></svg></button><button id="myCard" class="pcard" title="See everybody's cards"></button><button id="nextLook" aria-label="Next character"><svg viewBox="0 0 20 20"><path d="m7 3 7 7-7 7"/></svg></button></div></div>
+  <button id="play" class="big">Play</button>
+  <button id="howBtn" class="link">How to play</button>
+</main>
+
+<section id="pick" class="modal" hidden><div class="card wide">
+  <h2>Choose your player</h2>
+  <div id="cards"></div>
+  <button class="link close">Back</button>
+</div></section>
+
+<section id="how" class="modal" hidden><div class="card">
+  <h2>How to play</h2>
+  <table>
+    <tr><td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></td><td>Run. Get to the yellow ring: that is where to meet the ball.</td></tr>
+    <tr><td><kbd>Left click</kbd></td><td>Hit. It picks the right shot: pass, then set, then over the net. The outer ring closes as the ball arrives. Click when it turns green.</td></tr>
+    <tr><td><kbd>Space</kbd> then <kbd>Left click</kbd></td><td>When you have been set: jump and spike the way you are looking. Good timing hits harder and straighter.</td></tr>
+    <tr><td><kbd>Space</kbd> at the net</td><td>Block, when a rival is about to spike.</td></tr>
+    <tr><td>After you win a point</td><td><kbd>Left click</kbd> to high five your nearest teammate.</td></tr>
+    <tr><td><kbd>Right click</kbd></td><td>In the air: a soft tip. On the ground: send it over right away.</td></tr>
+    <tr><td><kbd>Shift</kbd></td><td>Dive for a low ball. You dig it by yourself if you reach it.</td></tr>
+    <tr><td><kbd>Mouse</kbd></td><td>Move it left or right to turn your view a little. Serves and spikes go that way, landing anywhere from front to back. Your sets lean that way too.</td></tr>
+    <tr><td>Hold <kbd>S</kbd> as you hit</td><td>Drops your serve or spike short, near the net.</td></tr>
+    <tr><td>Serving</td><td>Hold left click, let go in the green zone. <kbd>A</kbd> <kbd>D</kbd> moves you along the line.</td></tr>
+  </table>
+  <p>Every player has a card. <b>Strength</b>: spike power and blocks that hold. <b>Control</b>: accurate sets, serves and spikes that find the gaps. <b>Speed</b>: running. <b>Perception</b>: quicker reactions and better digs. Good timing still matters most.</p>
+  <p>The best sets hang a step off the net. Too tight and your spike is easy to block; too deep and it is weaker and flatter.</p>
+  <p>Three touches a side, never two in a row by the same person. A block does not count as a touch.</p>
+  <button class="big close">Got it</button>
+</div></section>
+
+<section id="pause" class="modal" hidden><div class="card small">
+  <h2>Paused</h2>
+  <div class="row"><label for="sens">Aim speed</label><input id="sens" type="range" min="0.3" max="2.5" step="0.1"></div>
+  <div class="row two">
+    <div><label>Sound</label><div class="seg" data-key="muted"><button data-v="false">On</button><button data-v="true">Off</button></div></div>
+    <div><label>Graphics</label><div class="seg" data-key="quality"><button data-v="high">High</button><button data-v="low">Fast</button></div></div>
+  </div>
+  <button id="resume" class="big">Keep playing</button>
+  <div class="links"><button id="restart" class="link">Restart match</button><button id="quit" class="link">Main menu</button></div>
+</div></section>
+
+<section id="over" class="modal" hidden><div class="card small">
+  <h2 id="overTitle"></h2>
+  <div id="overScore"></div>
+  <dl id="overStats"></dl>
+  <button id="again" class="big">Play again</button>
+  <div class="links"><button id="toMenu" class="link">Main menu</button></div>
+</div></section>
+
+<div id="fail" hidden></div>
+<script>
+  // Plain-language message if the game cannot start (opened as a file, or no 3D support).
+  window.showFail = function (m) { var f = document.getElementById('fail'); f.hidden = false; f.textContent = m; };
+  if (location.protocol === 'file:') showFail('This game needs a web address to run. On this PC, double-click play.cmd in the game folder instead.');
+</script>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,81 @@
+// Every person in the game is described here and nowhere else.
+// To turn someone into a character: copy an entry, change the values, reload.
+//
+//  name        shown in the menu
+//  stats       [strength, control, speed, perception], each 1 to 10 (what they do: src/sim/stats.js)
+//  friend      1 for real people: they always get a place in a match before anybody else
+//  f           1 for a feminine face and figure, leave out for masculine
+//  nose        optional: 0.8 small to 1.4 big.  smile: 0 to 1.  grin: 1 shows teeth.  brow: -0.05 worried to 0.05 stern
+//  skin, eyes  colours
+//  hair        style: short | spiky | bob | long | ponytail | bun | curly | afro | buzz | mohawk | bald | curls | waves
+//              color; for curls and waves also top (height), side (fullness) and fringe (how far down it falls); for waves also straight: 1, part: 1 and ears: 1 (cut clear of the ears), big: 1 (very dense), loose: 1 (strands by the face)
+//  top         kind: tee | long | henley | polo | shirt | open | hoodie | jacket (open, long sleeves) | tank, color, and if wanted:
+//              trim (collar), stripe [colour, spacing, width], band [[from, to, colour], ...], sleeveBand,
+//              under (colour of the shirt underneath), pocket: 1, print: chest | logo | sun | flowers, printColor,
+//              words [[text, middle x, top y, dot size], ...] (letters are in FONT in body.js), lines, zip, fur, cord, collar: 1
+//  bottom      kind: jeans | sweats | linen | jorts | sweatshorts | chinos | cargos | trunks | leggings, color, and if
+//              wanted: belt, fade (worn denim), side (stripe), turnup, cord, bib: 1 (dungarees), camo: [colours over the main one]
+//  height      0.88 (short) to 1.12 (tall)
+//  face        optional: 0.89 slender, 1 normal
+//  shape       optional: { cheek, jaw, chin, long } widths and lower-face length, 1 is normal (0.85 to 1.3)
+//  round: 1    a rounder, shorter face; mouth: half its width (0.155 normal); frames: 'square' glasses with browline: colour
+//  build       0.85 (slim) to 1.25 (stocky)
+//  extras      any of: glasses, sunglasses, cap, santa, visor, headband, flower, beard, goatee, stubble, moustache,
+//              freckles, necklace, star, headphones (round the neck), watch, bracelet, anklet
+//  extraColor  colour for the cap, visor, headband, flower, frames or bracelet
+export const LOOKS = [
+  { name: 'Tejas', stats: [4, 4, 4, 6], friend: 1, skin: '#c08a62', eyes: '#2a1810', smile: 1, grin: 1, shape: { cheek: 1.03, jaw: 1.04, chin: 1.12, long: 0.96 }, hair: { style: 'waves', color: '#1d1512', top: 0.2, side: 0.2, fringe: 0.4, length: -0.5 }, height: 1.0, build: 1.03, extras: ['stubble'],
+    top: { kind: 'henley', color: '#4a4334' }, bottom: { kind: 'jeans', color: '#2c3d59', fade: '#4a5f80' } },
+  { name: 'Ergi', stats: [7, 8, 5, 5], friend: 1, skin: '#e6b594', eyes: '#3a2618', smile: 0.7, nose: 1.15, shape: { cheek: 0.95, jaw: 0.93, chin: 1.0, long: 1.14 }, hair: { style: 'curls', color: '#241813', top: 0.34, side: 0.07, fringe: 0.52 }, height: 1.1, build: 1.0, extras: ['goatee', 'moustache', 'stubble'],
+    top: { kind: 'polo', color: '#143a2e', trim: '#f0ede4', under: '#f0ede4', sleeveBand: '#f0ede4', band: [[1.052, 1.06, '#0c1f1a'], [1.06, 1.066, '#f0ede4'], [1.066, 1.074, '#0c1f1a'], [1.074, 1.128, '#f0ede4'], [1.128, 1.136, '#0c1f1a'], [1.136, 1.142, '#f0ede4']] }, bottom: { kind: 'jeans', color: '#4c4b4c', fade: '#7d7b79', belt: '#1c1a1a' } },
+  { name: 'Noah', stats: [9, 3, 8, 4], friend: 1, skin: '#e2ab86', eyes: '#4a3a26', smile: 0.15, shape: { cheek: 0.97, jaw: 1.0, chin: 1.14, long: 0.95 }, hair: { style: 'curls', color: '#5a3c28', top: 0.2, side: 0.13, fringe: 0.44 }, height: 0.98, build: 0.95, extras: ['star'],
+    top: { kind: 'tee', color: '#2b3a5e', print: 'chest' }, bottom: { kind: 'sweats', color: '#b4b3b2', cord: '#d8d6d2' } },
+  { name: 'Nikhil', stats: [5, 3, 3, 4], friend: 1, skin: '#8f5b3c', eyes: '#1f120c', smile: 1, grin: 1, shape: { cheek: 1.07, jaw: 1.12, chin: 1.2, long: 0.95 }, hair: { style: 'waves', color: '#15100f', top: 0.24, side: 0.07, fringe: 0.4, length: 0.05 }, height: 1.0, build: 1.13, extras: ['stubble'],
+    top: { kind: 'tee', color: '#4c5a6b' }, bottom: { kind: 'sweatshorts', color: '#bcbdbd', cord: '#dcdbd8' } },
+  { name: 'Miguel', stats: [8, 7, 5, 7], friend: 1, skin: '#e6b591', eyes: '#2b1c14', smile: 1, grin: 1, shape: { cheek: 1.05, jaw: 1.06, chin: 1.05, long: 1.03 }, hair: { ears: 1, style: 'waves', color: '#1d1614', top: 0.16, side: 0.1, fringe: 0.36, length: -0.05 }, height: 1.02, build: 1.08, extras: ['santa', 'glasses'], extraColor: '#24222a',
+    top: { kind: 'hoodie', color: '#eeb4c3' }, bottom: { kind: 'sweats', color: '#26262a', cord: '#3a3a40' } },
+  { name: 'Lucas', stats: [7, 6, 6, 7], friend: 1, skin: '#cf9b70', eyes: '#1f130d', smile: 0.1, shape: { cheek: 1.02, jaw: 0.91, chin: 0.86, long: 1.05 }, hair: { ears: 1, style: 'waves', color: '#15110f', top: 0.24, side: 0.13, fringe: 0.36, length: -0.05, straight: 1 }, height: 1.02, build: 0.98, extras: [],
+    top: { kind: 'tee', color: '#ece0c4', print: 'logo', printColor: '#26262a' }, bottom: { kind: 'jeans', color: '#22344f', fade: '#34496a' } },
+  { name: 'Jade', stats: [9, 8, 8, 9], friend: 1, skin: '#dca780', eyes: '#20140e', smile: 0.35, shape: { cheek: 1.05, jaw: 1.02, chin: 0.9, long: 0.88 }, hair: { ears: 1, style: 'waves', color: '#171211', top: 0.18, side: 0.12, fringe: 0.33, length: 0.0, straight: 1 }, height: 1.0, build: 1.02, extras: ['headphones'],
+    top: { kind: 'long', color: '#34343a' }, bottom: { kind: 'sweats', color: '#1c1e27', cord: '#33353f' } },
+  { name: 'Lorenzo', stats: [7, 3, 6, 3], friend: 1, skin: '#d09668', eyes: '#24160e', smile: 0.2, shape: { cheek: 1.0, jaw: 0.96, chin: 0.7, long: 1.0 }, hair: { ears: 1, style: 'waves', color: '#3a261b', top: 0.2, side: 0.1, fringe: 0.4, length: 0.0, straight: 1, part: 1 }, height: 1.02, build: 0.97, extras: [],
+    top: { kind: 'jacket', color: '#25252a', under: '#7e1f29' }, bottom: { kind: 'jeans', color: '#8d8262', camo: ['#59603c', '#5a4433', '#c0b491', '#2b2a24'], belt: '#3a3a2c' } },
+  { name: 'Jalen', stats: [4, 8, 6, 8], friend: 1, skin: '#c48a60', eyes: '#1f130d', smile: 0.1, shape: { cheek: 1.08, jaw: 1.1, chin: 1.02, long: 0.84 }, hair: { style: 'waves', color: '#14100f', top: 0.32, side: 0.18, fringe: 0.38, length: -0.05, ears: 1 }, height: 0.89, build: 1.0, extras: [],
+    top: { kind: 'hoodie', color: '#26262a', zip: '#4a4a50', fur: '#9c7a52', printColor: '#ece2c6', words: [['BIG', -0.058, 1.285, 0.0078], ['SKY', 0.058, 1.285, 0.0078]], lines: [[-0.104, 1.222, -0.014, 1.234], [0.014, 1.222, 0.104, 1.234]] }, bottom: { kind: 'linen', color: '#b9b9b7', side: '#efefec', cord: '#dcdbd8' } },
+  { name: 'Jay', stats: [10, 7, 5, 4], friend: 1, skin: '#b67f58', eyes: '#1f130d', smile: 0.4, face: 0.89, hair: { style: 'waves', color: '#15110f', top: 0.34, side: 0.17, fringe: 0.4, length: 0.0, straight: 1, part: 1, ears: 1 }, height: 1.1, build: 0.84, extras: [],
+    top: { kind: 'jacket', collar: 1, color: '#6b2348', under: '#f1eeea' }, bottom: { kind: 'jeans', color: '#2d2a2b', belt: '#151315' } },
+  { name: 'Andrea', stats: [5, 7, 4, 8], friend: 1, f: 1, skin: '#ecc09c', eyes: '#1f1512', smile: 0.8, hair: { style: 'ponytail', color: '#1a1414', loose: 1 }, height: 0.95, build: 0.95, extras: [], extraColor: '#26262a',
+    top: { kind: 'hoodie', color: '#a9adb1', cord: '#d6d8da', words: [['818', 0, 1.165, 0.0125]], lines: [[-0.045, 1.187, 0.045, 1.197], [-0.022, 1.174, 0.022, 1.187], [0.036, 1.172, 0.041, 1.187]] }, bottom: { kind: 'jeans', color: '#33455f', fade: '#4d6484' } },
+  { name: 'Fabian', stats: [6, 7, 6, 8], friend: 1, skin: '#d9a279', eyes: '#2b1a12', smile: 1, grin: 1, hair: { style: 'curls', color: '#1e1512', top: 0.42, side: 0.4, fringe: 0.5, length: -0.42, big: 1 }, round: 1, mouth: 0.19, frames: 'square', browline: '#4a3526', height: 0.89, build: 0.92, extras: ['glasses', 'bracelet'], extraColor: '#c9c2b6', braceletColor: '#1c1b1e',
+    top: { kind: 'tee', collar: 1, color: '#9b9188', trim: '#f1efea', under: '#f1efea' }, bottom: { kind: 'jeans', color: '#232c40', fade: '#33405a' } },
+
+  { name: 'Coco', stats: [4, 6, 7, 5], f: 1, skin: '#c98a5c', hair: { style: 'ponytail', color: '#3a2418' }, eyes: '#2b1a12', height: 0.98, build: 0.95, extras: ['visor', 'bracelet'], extraColor: '#f3eee2',
+    top: { kind: 'tank', color: '#efe8da' }, bottom: { kind: 'jorts', color: '#6d8db0', turnup: '#b9cadb' } },
+  { name: 'Milo', stats: [6, 5, 6, 4], skin: '#f3c09a', shape: { cheek: 0.96, jaw: 0.94, chin: 0.9, long: 1.02 }, hair: { style: 'spiky', color: '#d9a441' }, eyes: '#23415e', height: 1.03, build: 1.0, extras: ['watch'],
+    top: { kind: 'tee', color: '#efe9dc', stripe: ['#3b5877', 0.052, 0.02] }, bottom: { kind: 'chinos', color: '#b79a6e', belt: '#5a3d28' } },
+  { name: 'Juno', stats: [6, 6, 5, 7], f: 1, skin: '#7b4a2e', hair: { style: 'afro', color: '#24150f' }, eyes: '#1d110b', height: 1.0, build: 1.0, extras: ['headband', 'necklace', 'anklet'], extraColor: '#d9983a',
+    top: { kind: 'tank', color: '#c4673f' }, bottom: { kind: 'linen', color: '#e7dcc6', cord: '#c9b894' } },
+  { name: 'Pip', stats: [2, 6, 8, 5], f: 1, skin: '#ffd5b5', hair: { style: 'bob', color: '#c4532c' }, eyes: '#2f5a3a', height: 0.9, build: 0.95, extras: ['freckles', 'flower'], extraColor: '#e88aa8',
+    top: { kind: 'tee', color: '#f0e2b8' }, bottom: { kind: 'jorts', color: '#4d6c93', bib: 1, turnup: '#8ea6c2' } },
+  { name: 'Bruno', stats: [9, 3, 3, 5], skin: '#d99f73', shape: { cheek: 1.06, jaw: 1.14, chin: 1.3, long: 1.02 }, hair: { style: 'buzz', color: '#4a3020' }, eyes: '#2b1a12', height: 1.08, build: 1.2, extras: ['beard'],
+    top: { kind: 'hoodie', color: '#8c9a86' }, bottom: { kind: 'cargos', color: '#5b5a47' } },
+  { name: 'Suki', stats: [3, 8, 4, 7], f: 1, skin: '#f7cfa6', hair: { style: 'bun', color: '#1f1a24' }, eyes: '#1f1a24', height: 0.94, build: 0.9, extras: ['glasses', 'watch'], extraColor: '#33303a',
+    top: { kind: 'shirt', color: '#a9c3d6', trim: '#dce7ee', pocket: 1 }, bottom: { kind: 'leggings', color: '#26262d' } },
+  { name: 'Dante', stats: [8, 5, 6, 4], skin: '#5d3722', shape: { cheek: 1.0, jaw: 1.06, chin: 1.25, long: 1.06 }, hair: { style: 'curly', color: '#1c1210' }, eyes: '#1a0f0a', height: 1.07, build: 1.05, extras: ['watch'],
+    top: { kind: 'tee', color: '#b84d34', trim: '#efe6d3', print: 'sun', printColor: '#f0c063' }, bottom: { kind: 'trunks', color: '#22384f', side: '#efe6d3' } },
+  { name: 'Wren', stats: [4, 7, 6, 6], f: 1, skin: '#eab48a', hair: { style: 'long', color: '#7a4526' }, eyes: '#3b2a1c', height: 1.0, build: 0.92, extras: ['headband', 'bracelet'], extraColor: '#4f9a92',
+    top: { kind: 'long', color: '#e9dfcb', stripe: ['#a8503f', 0.07, 0.014] }, bottom: { kind: 'jeans', color: '#7896b3', fade: '#a5bacd' } },
+  { name: 'Otis', stats: [6, 4, 2, 6], skin: '#f0b890', shape: { cheek: 1.08, jaw: 1.1, chin: 1.0, long: 0.92 }, hair: { style: 'bald', color: '#8a5a3a' }, eyes: '#27435a', height: 1.0, build: 1.18, extras: ['sunglasses', 'moustache', 'watch'], extraColor: '#2a2833',
+    top: { kind: 'shirt', color: '#1f6b70', trim: '#1a5a5f', print: 'flowers', printColor: '#e9a63a' }, bottom: { kind: 'chinos', color: '#d8c7a2', belt: '#7a5636' } },
+  { name: 'Ziggy', stats: [5, 3, 9, 3], skin: '#b87a4d', shape: { cheek: 0.96, jaw: 0.9, chin: 0.8, long: 1.08 }, hair: { style: 'mohawk', color: '#17a59a' }, eyes: '#22140d', height: 1.02, build: 0.95, extras: ['necklace', 'anklet'], extraColor: '#c9703c',
+    top: { kind: 'open', color: '#d9a441', under: '#f1ede4' }, bottom: { kind: 'jorts', color: '#33353b' } },
+  { name: 'Marnie', stats: [3, 7, 2, 8], f: 1, skin: '#ffdcc2', hair: { style: 'curly', color: '#b8b4c4' }, eyes: '#3a5575', height: 0.92, build: 1.1, extras: ['glasses', 'necklace'], extraColor: '#a83e4f',
+    top: { kind: 'open', color: '#8f6a8e', under: '#f3ebdd' }, bottom: { kind: 'linen', color: '#4c5a70' } },
+  { name: 'Theo', stats: [5, 6, 5, 5], skin: '#8d5836', shape: { cheek: 1.02, jaw: 1.02, chin: 1.0, long: 0.94 }, hair: { style: 'short', color: '#20130e' }, eyes: '#1c100a', height: 1.05, build: 1.0, extras: ['cap'], extraColor: '#2f4a3c',
+    top: { kind: 'polo', color: '#e3a63c', trim: '#f0e6d0' }, bottom: { kind: 'chinos', color: '#3f4a5c', belt: '#6b4a34' } },
+];
+
+export const TEAMS = [
+  { name: 'You',    main: '#ff5d4d' },
+  { name: 'Rivals', main: '#5a4fd6' },
+];

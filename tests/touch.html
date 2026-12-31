@@ -1,0 +1,42 @@
+<!doctype html><meta charset="utf-8"><title>Touches</title>
+<style>body{margin:0;background:#bfe6ea}canvas{display:block}</style>
+<script type="importmap">{ "imports": { "three": "../vendor/three.module.js" } }</script>
+<script type="module">
+// Real touches from a computer-played match, close up. Rows: set, bump, spike, high five. Columns: 0.08 s before, the
+// touch, 0.03 s, 0.1 s and 0.2 s after, then another person's touch. The numbers in the console are the gap between
+// hand (or forearm) and ball in centimetres: 0 is a perfect touch. ?seed= picks another match, ?size= another team size.
+import * as THREE from 'three';
+const q = new URLSearchParams(location.search), f = document.createElement('iframe');
+f.style.cssText = 'position:absolute;left:-3000px;width:800px;height:500px;border:0'; f.src = `../?manual=1&bot=1&seed=${q.get('seed') || 5}`; document.body.append(f);
+const out = document.createElement('canvas'); out.width = 1600; out.height = 1000; document.body.append(out); const g2 = out.getContext('2d');
+f.onload = () => setTimeout(() => {
+  const g = f.contentWindow.game; g.settings.teamSize = +(q.get('size') || 3); g.setQuality('low'); g.post.render = () => {}; g.start();       // only the close-ups are drawn
+  const r = g.renderer, rows = { set: 0, bump: 1, spike: 2, five: 3 }, count = {}, gaps = {}, jobs = [], hold = [];
+  const cam = new THREE.PerspectiveCamera(30, 266 / 250, 0.05, 100), v = new THREE.Vector3();
+  const snap = (row, col, at, yaw) => { const a = yaw + 1.15; cam.position.set(at.x + Math.sin(a) * 4.6, at.y + 0.35, at.z + Math.cos(a) * 4.6); cam.lookAt(at.x, at.y, at.z); cam.updateMatrixWorld(); r.setRenderTarget(null); r.render(g.scene, cam); g2.drawImage(r.domElement, col * 266.6, row * 250, 266, 250); };
+  const end = performance.now() + 14000;
+  let n = 0;
+  while (performance.now() < end && n++ < 5000 && !(Object.keys(rows).every((k) => count[k] >= 2) && n > 2500)) {
+    const plan = g.match.plan, left = plan ? plan.t - g.match.time : 9;
+    if (plan && left < 0.085 && left > 0.066) { const k = plan.kind === 'attack' ? 'spike' : plan.kind === 'set' ? 'set' : 'bump', p = plan.player; if (!count[k]) { g.step(1, true); snap(rows[k], 0, { x: p.x, y: 1.35 + p.y, z: p.z }, p.yaw); continue; } }
+    g.step(1, true);
+    g.match.players.forEach((p, i) => {
+      const five = p.five && p.five.a === p && p.five.clap >= 0, t = five ? p.five.clap : p.touchT, k = five ? 'five' : p.touchKind;
+      if (!(k in rows) || (!five && t > 0.25)) return;
+      const c = g.people[i];
+      if (t > (five ? 0.045 : 0.026) && t < (five ? 0.065 : 0.034)) {
+        c.root.updateMatrixWorld(true); const b = five ? null : g.match.ball;
+        if (b && b.stick0) { const d = [5, 8].filter((id) => k !== 'spike' || id === 8).map((id) => { let m = 9; for (let y = 0.05; y <= 0.345; y += 0.02) m = Math.min(m, v.set(0, -y, 0).applyMatrix4(c.bones[id].matrixWorld).distanceTo(new THREE.Vector3(b.x, b.y, b.z))); return (m - 0.2) * 100; }); (gaps[k] ??= []).push(Math.max(...d)); }
+        if (five) { const o = g.people[p.five.b.id]; o.root.updateMatrixWorld(true); const w = new THREE.Vector3(0, -0.335, 0).applyMatrix4(o.bones[8].matrixWorld); if (t > 0.045 && t < 0.065) (gaps.five ??= []).push(v.set(0, -0.335, 0).applyMatrix4(c.bones[8].matrixWorld).distanceTo(w) * 100); }
+      }
+      const at = { x: p.x, y: 1.35 + p.y, z: p.z }, near = (a) => Math.abs(t - a) < 0.0085, n0 = count[k] || 0;
+      const fresh = !(c.was <= t && c.wasK === k); c.was = t; c.wasK = k; if (fresh) count[k] = n0 + 1;
+      const nth = count[k] || 0;
+      if (nth === 1) { if (fresh) snap(rows[k], 1, at, p.yaw); if (near(0.0333)) snap(rows[k], 2, at, p.yaw); if (near(0.1)) snap(rows[k], 3, at, p.yaw); if (near(0.2)) snap(rows[k], 4, at, p.yaw); }
+      if (nth === 2 && near(0.0333)) snap(rows[k], 5, at, p.yaw);
+    });
+  }
+  const mid = (a) => { a.sort((x, y) => x - y); return `${a.length} touches, middle ${a[a.length >> 1].toFixed(1)} cm, 90% under ${a[Math.floor(a.length * 0.9)].toFixed(1)}, worst ${a[a.length - 1].toFixed(1)}`; };
+  document.title = 'done'; console.log(Object.entries(gaps).map(([k, a]) => k + ': ' + mid(a)).join(' | '));
+}, 2500);
+</script>

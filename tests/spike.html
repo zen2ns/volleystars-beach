@@ -1,0 +1,27 @@
+<!doctype html><meta charset="utf-8"><title>Spike, frame by frame</title>
+<style>body{margin:0;background:#bfe6ea}canvas{display:block}</style>
+<script type="importmap">{ "imports": { "three": "../vendor/three.module.js" } }</script>
+<script type="module">
+// One jump and hit, stepped at 60 frames a second and drawn at moments before and after contact. ?front=1 turns the camera.
+import * as THREE from 'three';
+import { Character, STILL } from '../src/render/character.js';
+import { LOOKS, TEAMS } from '../src/looks.js';
+import { CONFIG as C } from '../src/config.js';
+const front = new URLSearchParams(location.search).has('front'), r = new THREE.WebGLRenderer({ antialias: true }); r.setSize(1600, 1000); r.setScissorTest(true); document.body.append(r.domElement);
+const V = C.player.jumpV, G = C.player.g, rise = V / G, shots = [-0.62, -rise - 0.03, -rise + 0.1, -0.2, -0.09, -0.03, 0.017, 0.067, 0.117, 0.2, 0.35, 0.6];
+const c = new Character(LOOKS[2], TEAMS[0]), s = new THREE.Scene(); s.background = new THREE.Color('#bfe0e4'); c.phase = 0;
+s.add(new THREE.HemisphereLight('#e6f6ff', '#f2c98d', 1.55), c.root); const d = new THREE.DirectionalLight('#fff0d2', 2.3); d.position.set(3, 8, 7); s.add(d);
+s.add(new THREE.Mesh(new THREE.PlaneGeometry(9, 9).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#fbdc9c' })));
+const ball = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 12), new THREE.MeshLambertMaterial({ color: '#ffd23f' })); s.add(ball);
+const hit = { f: 0.42, y: V * V / G / 2 + 2.12 };
+let n = 0;
+for (let i = -90; i < 45 && n < shots.length; i++) {
+  const t = i / 60, up = t + rise, y = Math.max(0, V * up - G * up * up / 2), air = up > 0 && y > 0;
+  const b = t < 0.036 && t >= 0 ? { ...hit } : t < 0 ? { f: hit.f - t * 0.5, y: hit.y + 1.2 * -t } : { f: hit.f + t * 14, y: hit.y - t * 5 };
+  c.root.position.y = y; ball.position.set(0, b.y, b.f);
+  c.pose({ ...STILL, calm: 0, ready: 1, vf: up < -0.2 ? 3 : 0, grounded: !air, air: 'attack', touch: 'spike', touchT: t >= 0 ? t : 9, vy: air ? V - G * up : 0, anim: t >= 0 ? 'spike' : 'idle', animT: t >= 0 ? t : 9, intent: t < 0 ? { kind: 'attack', left: -t } : null, ball: { f: b.f, s: 0, y: b.y } }, 1 / 60, i / 60);
+  if (t < shots[n] - 0.001) continue;
+  const cam = new THREE.PerspectiveCamera(27, 266 / 500, 0.1, 50); cam.position.set(front ? 3.4 : -6.6, 1.9, front ? 6 : 0.9); cam.lookAt(0, 1.55, 0.1);
+  const x = (n % 6) * 266.6, y0 = n < 6 ? 500 : 0; r.setViewport(x, y0, 266, 500); r.setScissor(x, y0, 266, 500); r.render(s, cam); n++;
+}
+</script>
