@@ -28,18 +28,19 @@ export function sandHeight(x, z) {
 }
 
 export class World {
-  constructor(scene, renderer) {
+  // staged: leaves the building to the caller, one of `steps` at a time, so a loading screen can keep moving.
+  constructor(scene, renderer, staged = false) {
     this.scene = scene;
     scene.fog = new THREE.Fog(HAZE, 55, 420);
-    this.lights();
-    const { dome, light } = makeSky(renderer);
-    scene.add(dome); scene.environment = light; scene.environmentIntensity = 0.5;
-    this.sand = new SandMarks();
-    this.ground();
-    this.sea = new Sea(scene);
-    this.props();
-    this.crowd();
     this.netShake = 0;
+    this.steps = [
+      () => { this.lights(); const { dome, light } = makeSky(renderer); scene.add(dome); scene.environment = light; scene.environmentIntensity = 0.5; },
+      () => { this.sand = new SandMarks(); this.ground(); },
+      () => { this.sea = new Sea(scene); },
+      () => this.props(),
+      () => this.crowd(),
+    ];
+    if (!staged) for (const build of this.steps) build();
   }
 
   lights() {

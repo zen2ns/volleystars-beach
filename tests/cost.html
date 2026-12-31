@@ -2,7 +2,7 @@
 // What each picture effect costs on the graphics card, in ms, in a 6v6 rally at 1600x900. Result: window.result and the title.
 const mid = (t) => t.sort((a, b) => a - b)[t.length >> 1];
 f.onload = () => setTimeout(async () => {
-  const g = f.contentWindow.game, p = g.post, gl = g.renderer.getContext(), px = new Uint8Array(4), out = {};
+  while (!f.contentWindow.game) await new Promise((r) => setTimeout(r, 100)); const g = f.contentWindow.game, p = g.post, gl = g.renderer.getContext(), px = new Uint8Array(4), out = {};
   const saved = localStorage.getItem('sandy-spike-settings');
   g.settings.teamSize = 6; g.setQuality('high'); g.start(); p.end = function (q) { if (q) { this.gl.endQuery(this.timer.TIME_ELAPSED_EXT); this.gl.deleteQuery(q); } };   // no size changes while measuring
   const size = (s, samples) => { p.scale = s; p.resize(...p.size, p.rich); if (samples !== undefined) { p.main.samples = samples; p.main.dispose(); } };

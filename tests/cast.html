@@ -1,0 +1,25 @@
+<!doctype html><meta charset="utf-8"><title>Loading screen picture</title><style>body{margin:0;background:#ffb765}canvas{max-width:100%}</style>
+<script type="importmap">{ "imports": { "three": "../vendor/three.module.js" } }</script>
+<script type="module">
+// Makes assets/cast.webp, the picture of the friends on the loading screen: 9 to a row, in the order of looks.js.
+// Run it again after adding or changing people: ?save=http://localhost:PORT posts it there, or right-click the picture and save it.
+import * as THREE from 'three';
+import { Character, STILL } from '../src/render/character.js';
+import { LOOKS, TEAMS } from '../src/looks.js';
+const W = 230, H = 437, COLS = 9, X = 2, WHO = LOOKS.filter((l) => l.friend), rows = Math.ceil(WHO.length / COLS);
+const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setPixelRatio(1); r.setSize(W * X, H * X); r.setClearColor(0, 0);
+const s = new THREE.Scene(); s.add(new THREE.HemisphereLight('#fff1dd', '#f0b98a', 1.7)); const d = new THREE.DirectionalLight('#ffe2b8', 2.5); d.position.set(-4, 7, 7); s.add(d);
+const cam = new THREE.PerspectiveCamera(14, W / H, 0.1, 50); cam.position.set(0, 1.35, 9.9); cam.lookAt(0, 1.17, 0);
+const cv = document.createElement('canvas'); cv.width = W * COLS; cv.height = H * rows; const g = cv.getContext('2d'); g.imageSmoothingQuality = 'high';
+for (let i = 0; i < WHO.length; i++) {
+  const c = new Character(WHO[i], TEAMS[0]); c.phase = 0; c.habit = 4; c.habitT = 99; s.add(c.root); c.root.rotation.y = ((i * 7) % 5 - 2) * 0.13;
+  for (let k = 0; k < 40; k++) c.pose({ ...STILL, mood: 1 }, 0.05, 0);
+  if (i % 3 === 1) for (let k = 0; k < 70; k++) c.pose({ ...STILL, calm: 0, anim: 'star', star: 0, animT: k / 60 }, 1 / 60, 0);      // every third one has both arms up
+  c.root.position.y = 0; r.render(s, cam); g.drawImage(r.domElement, (i % COLS) * W, Math.floor(i / COLS) * H, W, H); s.remove(c.root);
+  await new Promise((ok) => setTimeout(ok));
+}
+document.body.append(cv);
+const blob = await new Promise((ok) => cv.toBlob(ok, 'image/webp', 0.86)), to = new URLSearchParams(location.search).get('save');
+if (to) await fetch(to, { method: 'POST', mode: 'no-cors', body: blob });
+window.result = `${blob.type} ${blob.size}`;
+</script>

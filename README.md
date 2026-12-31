@@ -29,6 +29,7 @@ WASD move, mouse left/right turns your view and aims, left click hit (hold S to 
 - `tests/control.html`: how often passes and sets go wrong by control, and that perception does not change it.
 - `tests/cover.html`: how often a blocked ball is kept up, by where it goes (`?you=1`: with a person on the team).
 - `tests/lean.html`: who gets passes (by control) and sets (by strength).
+- `tests/cast.html`: takes the picture of the friends for the loading screen (`assets/cast.webp`). Run it again after changing how they look or adding some.
 - `tests/draft.html`: checks that friends fill both teams before anybody made up gets a place.
 - `tests/cost.html`: what each picture effect costs on the graphics card. `tests/look.html`: a still for comparing sharpness (`?scale=0.7`).
 - `tests/block.html`: you block and keep clicking; nobody may hit the ball twice in a row (`?soft=1` for the other button).

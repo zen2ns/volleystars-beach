@@ -29,11 +29,24 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 const settings = loadSettings();
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(54, 1, 0.08, 400);
-const world = new World(scene, renderer);
+// The loading screen (in index.html): how far along we are, from 0 to 1, and a chance for the browser to draw it.
+const loading = (share, words) => {
+  window.loadTo(share, words);
+  return new Promise((ok) => { requestAnimationFrame(() => setTimeout(ok)); setTimeout(ok, 80); });       // the timer is for hidden tabs, which never draw
+};
+await loading(0.3, 'Raking the sand');
+const world = new World(scene, renderer, true);
+const WORDS = ['Raking the sand', 'Filling the sea', 'Planting palm trees', 'Seating the crowd', 'Warming up the players'];
+for (let i = 0; i < world.steps.length; i++) { world.steps[i](); await loading(0.36 + i * 0.07, WORDS[i]); }
 const post = new Post(renderer);
 const fx = new Effects(scene);
 const rig = new CameraRig(camera);
 const input = new Input(canvas);
+
+// Everybody in the first match is made here, a little at a time.
+let firstDraft = draft(LOOKS, settings.look, settings.teamSize);
+const cast = [settings.look, ...firstDraft].map((i) => LOOKS[i]);
+while (!cast.every(isBuilt)) { prepare(cast, 40); await loading(0.64 + 0.28 * cast.filter(isBuilt).length / cast.length); }
 
 const hero = new Character(LOOKS[settings.look], TEAMS[0]);     // the one standing beside the menu
 hero.root.position.set(0.75, 0, 13.2); hero.root.rotation.y = -0.45;
@@ -46,7 +59,7 @@ const view = { p: { x: 0, y: 0, z: 6 }, b: { x: 0, y: 1, z: 6 } };
 const useBot = params.has('bot');
 
 function newMatch(demo) {
-  const who = draft(LOOKS, settings.look, settings.teamSize);       // who everybody is: you, your teammates, the rivals
+  const who = firstDraft || draft(LOOKS, settings.look, settings.teamSize); firstDraft = null;       // who everybody is: you, your teammates, the rivals
   match = new Match({
     size: settings.teamSize, difficulty: demo ? 'medium' : settings.difficulty, points: settings.points,
     seed: params.has('seed') ? Number(params.get('seed')) : (Math.random() * 1e9) | 0, human: !demo,
@@ -336,6 +349,7 @@ addEventListener('pointerdown', () => initAudio(), { once: true });
 input.sens = settings.sensitivity;
 setMuted(settings.muted);
 applyQuality();
+await loading(0.95, 'Ready to serve');
 newMatch(true);
 go('menu');
 
@@ -346,6 +360,12 @@ renderer.setAnimationLoop((t) => {
   lastT = t;
   if (!manual) advance(dt);
 });
+
+// The first picture is the slowest one. Draw it behind the loading screen, then lift that.
+advance(DT);
+await loading(1);
+advance(DT);
+window.loadDone();
 
 // For testing from the console.
 window.game = {

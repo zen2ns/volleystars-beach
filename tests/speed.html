@@ -3,7 +3,7 @@
 // in play the processor and graphics card overlap and the longer of the two decides the frame rate. Results: title and console.
 const q = new URLSearchParams(location.search), mid = (t, k = 0.5) => t.sort((a, b) => a - b)[Math.floor(t.length * k)].toFixed(1);
 f.onload = () => setTimeout(async () => {
-  const g = f.contentWindow.game; g.settings.teamSize = +(q.get('size') || 6); g.setQuality(q.get('q') || 'high'); g.start();
+  while (!f.contentWindow.game) await new Promise((r) => setTimeout(r, 100)); const g = f.contentWindow.game; g.settings.teamSize = +(q.get('size') || 6); g.setQuality(q.get('q') || 'high'); g.start();
   const gl = g.renderer.getContext(), px = new Uint8Array(4), whole = [], cpu = [], gpu = [];
   for (let i = 0; i < 40; i++) g.step(1, true);
   for (let i = 0; i < 100; i++) { const a = performance.now(); g.step(1, true); cpu.push(performance.now() - a); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); whole.push(performance.now() - a); if (i % 10 === 9) { await new Promise((r) => setTimeout(r, 30)); if (g.post.last1) gpu.push(g.post.last1); } }
