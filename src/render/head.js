@@ -97,7 +97,7 @@ export function head(k, l) {
     const top = (a) => a < 1.2 ? mix(mix(-0.62, -0.34, ss(0.2, 0.42, a)), 0.0, ss(0.45, 1.2, a)) : mix(0.0, -0.85, ss(1.3, 2.0, a));
     add(sheet(56, 12, (a) => Math.acos(top(Math.abs(a))), () => Math.PI, (d, v) => skull(d, f).multiplyScalar(mix(0.95, 1.05, Math.sqrt(1 - (1 - Math.min(1, v / 0.2)) ** 2)))), hair);
   }
-  if (has(l, 'beard') || has(l, 'moustache')) for (const s of [-1, 1]) add(tube([at(s * -0.015, -0.335, 0.004), at(s * 0.09, -0.332, 0.012), at(s * 0.185, -0.352, 0.002)], (t) => [(has(l, 'goatee') ? 0.024 : 0.04) * (1 - t * 0.55), 0.016 * (1 - t * 0.5)], { nu: 7, nv: 6 }), hair.clone().lerp(skin, 0.1));
+  if (has(l, 'beard') || has(l, 'moustache') || has(l, 'fuzz')) for (const s of [-1, 1]) add(tube([at(s * -0.015, -0.335, 0.004), at(s * 0.09, -0.332, 0.012), at(s * 0.185, -0.352, 0.002)], (t) => [(has(l, 'fuzz') ? 0.016 : has(l, 'goatee') ? 0.024 : 0.04) * (1 - t * 0.55), 0.016 * (1 - t * 0.5)], { nu: 7, nv: 6 }), hair.clone().lerp(skin, has(l, 'fuzz') ? 0.45 : 0.1));
   k.minor = false; hairdo(add, l, hair, f, k); k.minor = true;
   k.kind = 'shiny';
   if (has(l, 'glasses') || has(l, 'sunglasses')) {
