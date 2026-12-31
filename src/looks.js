@@ -8,19 +8,19 @@
 //  nose        optional: 0.8 small to 1.4 big.  smile: 0 to 1.  grin: 1 shows teeth.  brow: -0.05 worried to 0.05 stern
 //  skin, eyes  colours
 //  hair        style: short | spiky | bob | long | ponytail | bun | curly | afro | buzz | mohawk | bald | curls | waves
-//              color; for curls and waves also top (height), side (fullness) and fringe (how far down it falls); for waves also straight: 1, part: 1 and ears: 1 (cut clear of the ears), big: 1 (very dense), strand: 2 (longer strands), messy: 1, loose: 1 (strands by the face)
+//              color; for curls and waves also top (height), side (fullness) and fringe (how far down it falls); for waves also straight: 1, part: 1 and ears: 1 (cut clear of the ears), big: 1 (very dense), low (with big: how far down the curls fall in front, 0.6 normal), strand: 2 (longer strands), messy: 1, loose: 1 (strands by the face)
 //              locs (top, fringe, length: where they end) | flowing (very long down the back, length: -4 is the waist)
 //  top         kind: tee | long | henley | polo | shirt | open | hoodie | jacket (open, long sleeves) | tank, color, and if wanted:
 //              trim (collar), stripe [colour, spacing, width], band [[from, to, colour], ...], sleeveBand,
 //              under (colour of the shirt underneath), pocket: 1, print: chest | logo | sun | flowers, printColor,
-//              words [[text, middle x, top y, dot size], ...] (letters are in FONT in body.js), lines, zip, fur, cord, collar: 1, camo: [colours],
+//              words [[text, middle x, top y, dot size], ...] (letters are in FONT in body.js), lines, zip, fur, cord, collar: 1, suit: 1 (a jacket with lapels, shirt collar and button), tie: colour, dots: colour on the tie, pushed: 1 (long sleeves pushed up), buttons: colour, camo: [colours],
 //              sleeveLines [colour, [from, to], ...], shards [[x, y, x, y, width], ...] (jagged print, front and back)
 //  bottom      kind: jeans | sweats | linen | jorts | sweatshorts | chinos | cargos | trunks | leggings, color, and if
 //              wanted: belt, fade (worn denim), side (stripe), turnup, cord, bib: 1 (dungarees), camo: [colours over the main one]
 //  height      0.85 (short) to 1.12 (tall)
 //  face        optional: 0.89 slender, 1 normal
 //  shape       optional: { cheek, jaw, chin, long } widths and lower-face length, 1 is normal (0.85 to 1.3)
-//  round: 1    a rounder, shorter face; mouth: half its width (0.155 normal); brows: thickness (1); lips: fuller lower lip (1); frames: 'square' glasses with browline: colour
+//  round: 1    a rounder, shorter face; mouth: half its width (0.155 normal); brows: thickness (1); lips: fuller lower lip (1); frames: 'square' glasses with browline: colour, thin: 1 (thin wire); in shape, tuck: chin set back; in hair, fine: 1 (many thin strands, with straight)
 //  build       0.85 (slim) to 1.25 (stocky)
 //  extras      any of: glasses, sunglasses, cap, santa, visor, headband, flower, beard, goatee, stubble, moustache, fuzz (a faint moustache),
 //              freckles, necklace, star, headphones (round the neck), earbuds, studs, watch, bracelet, anklet
@@ -62,8 +62,12 @@ export const LOOKS = [
     top: { kind: 'tee', color: '#8f868c' }, bottom: { kind: 'jeans', color: '#222226' } },
   { name: 'Abhinav', stats: [2, 1, 5, 1], friend: 1, skin: '#8a5a3e', eyes: '#1a0f0a', smile: 0.45, brows: 1.25, lips: 0.6, nose: 1.1, shape: { cheek: 1.05, jaw: 1.03, chin: 0.98, long: 0.93 }, hair: { ears: 1, style: 'waves', color: '#15100f', top: 0.25, side: 0.12, fringe: 0.42, length: 0.05, messy: 1 }, frames: 'square', browline: '#1b1a1e', height: 0.85, build: 0.92, extras: ['glasses'], extraColor: '#2a292e',
     top: { kind: 'tee', color: '#1c1c20', print: 'logo', printColor: '#e8e6e1' }, bottom: { kind: 'sweatshorts', color: '#e9eaec', cord: '#f6f6f7' } },
-  { name: 'Leoul', stats: [4, 2, 6, 2], friend: 1, skin: '#8d5a3b', eyes: '#1c110b', smile: 0.8, grin: 1, brows: 1.05, lips: 0.8, nose: 1.15, shape: { cheek: 1.0, jaw: 0.98, chin: 1.0, long: 1.0 }, hair: { style: 'curls', color: '#17110f', top: 0.36, side: 0.24, fringe: 0.5, length: 0.05, big: 1 }, height: 0.96, build: 0.94, extras: ['fuzz'],
+  { name: 'Leoul', stats: [4, 2, 6, 2], friend: 1, skin: '#97633f', eyes: '#1f120b', smile: 0.45, brows: 0.95, lips: 1.15, nose: 1.25, shape: { cheek: 1.02, jaw: 0.92, chin: 0.88, long: 0.98 }, hair: { ears: 1, style: 'curls', color: '#15100f', top: 0.36, side: 0.27, fringe: 0.32, low: 0.29, length: 0.12, big: 1 }, height: 0.96, build: 0.94, extras: [],
     top: { kind: 'hoodie', color: '#9ac6ee', cord: '#17171a', sleeveLines: ['#f1eee6', [0.1, 0.135], [0.15, 0.185]] }, bottom: { kind: 'jeans', color: '#26262a', fade: '#35353a' } },
+  { name: 'Mikey', stats: [3, 3, 5, 3], friend: 1, skin: '#efc3a8', eyes: '#35271f', smile: 0.8, grin: 1, face: 0.93, brows: 1.2, nose: 1.1, lips: 0.6, shape: { cheek: 0.98, jaw: 0.95, chin: 0.95, long: 1.1 }, hair: { style: 'curls', color: '#1c1514', top: 0.14, side: 0.15, fringe: 0.4, low: 0.38, length: -0.05, big: 1, strand: 1.5 }, height: 0.96, build: 0.98, extras: [],
+    top: { kind: 'jacket', suit: 1, collar: 1, color: '#1d1d22', under: '#f0eff2', trim: '#f0eff2', tie: '#1f2b4d', dots: '#c3cbdc' }, bottom: { kind: 'jeans', color: '#1b1b20', belt: '#2b211d' } },
+  { name: 'Saavir', stats: [4, 3, 5, 3], friend: 1, skin: '#c8966e', eyes: '#20140e', smile: 0.12, brows: 1.15, lips: 1.3, nose: 1.15, shape: { cheek: 1.0, jaw: 1.09, chin: 1.0, long: 0.96, tuck: 0.09 }, hair: { ears: 1, style: 'waves', color: '#141114', top: 0.19, side: 0.29, fringe: 0.29, length: 0.16, straight: 1, fine: 1, strand: 1.35, messy: 0.8 }, frames: 'square', browline: '#9a9ca3', thin: 1, height: 0.99, build: 0.94, extras: ['glasses', 'watch'], extraColor: '#b4b7bd', watchColor: '#b9bcc2',
+    top: { kind: 'jacket', collar: 1, color: '#2a2a2e', under: '#141416', buttons: '#4c4c52', pushed: 1, printColor: '#9b9da3', shards: [[-0.03, 1.3, -0.012, 1.17, 0.008], [0.0, 1.29, -0.024, 1.12, 0.007], [0.022, 1.28, 0.01, 1.1, 0.008], [0.036, 1.23, 0.026, 1.08, 0.006], [-0.036, 1.18, 0.03, 1.2, 0.006]] }, bottom: { kind: 'jeans', color: '#434244', fade: '#615f63', belt: '#1a1819' } },
 
   { name: 'Coco', stats: [4, 6, 7, 5], f: 1, skin: '#c98a5c', hair: { style: 'ponytail', color: '#3a2418' }, eyes: '#2b1a12', height: 0.98, build: 0.95, extras: ['visor', 'bracelet'], extraColor: '#f3eee2',
     top: { kind: 'tank', color: '#efe8da' }, bottom: { kind: 'jorts', color: '#6d8db0', turnup: '#b9cadb' } },

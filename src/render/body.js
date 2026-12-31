@@ -45,7 +45,7 @@ export function* dress(k, l) {
   // ---- what is worn, as [distance, colour, extras] layers. The outermost one at any place is what you see.
   const main = C(top.color), trim = C(top.trim || top.color), tuck = top.kind === 'tank' || !!bot.bib, tank = top.kind === 'tank', jacket = top.kind === 'jacket', open = top.kind === 'open' || jacket;
   const longS = ['long', 'henley', 'hoodie', 'jacket'].includes(top.kind), hood = top.kind === 'hoodie', shade = (c, v) => C(c).multiplyScalar(v);
-  const hem = tuck ? 0.918 : 0.772, sleeveEnd = longS ? 0.838 : 1.112, neckline = (p) => p.y + p.z * (f ? 0.32 : 0.26);
+  const hem = tuck ? 0.918 : 0.772, sleeveEnd = longS ? (top.pushed ? 0.955 : 0.838) : 1.112, neckline = (p) => p.y + p.z * (f ? 0.32 : 0.26);
   const NECK_Y = hood ? 1.436 : 1.408;        // under a hood the cloth runs up to meet it
   const cloth = (ease, cover) => (x, y, z) => {
     const t = T(y), [rx, rz] = tr(clamp(t)), c = tr(0.68), hang = ss(0.68, 0.25, t) * (tuck ? 0 : 0.5), low = tuck ? 0 : ss(0.62, 0.05, t) * cover;
@@ -114,14 +114,32 @@ export function* dress(k, l) {
     },
   };
   const wear = (kind, color, shape, edges, more = {}) => L.push({ kind, color, ...torso(...edges), d: (p, a) => shape(p, a) + past(...edges.map((e) => e({ p }))), ...more });
+  // a suit jacket: a V down to its button, closed below it
+  const suitGap = (y) => (y > 0.97 ? mix(0, 0.086, clamp((y - 0.97) / 0.41)) : -0.004);
+  const tieHalf = (y) => mix(0.032, 0.018, clamp((y - 1.03) / 0.28));
   const body = (p) => shirtBody(p.x, p.y, p.z), flatX = (v) => abs(v.p.x);
   if (tank) wear('cloth', () => main, (p) => slim(p.x, p.y, p.z) + 0.002, [(v) => flatX(v) - mix(sx * 0.7, 0.4, ss(1.3, 1.16, v.p.y)), (v) => -(sqrt((v.p.x / (sx * 0.42)) ** 2 + ((v.p.y - 1.43) / (v.p.z > 0 ? 0.135 : 0.1)) ** 2) - 1) * 0.06, (v) => hem - v.p.y]);
   else {
     if (top.under && !open) wear('cloth', () => C(top.under), (p) => body(p) + 0.005, [(v) => hem - 0.034 - v.p.y, (v) => v.p.y - 0.85]);
     if (open) {
-      const inner = C(top.under || '#f1ede4'), gap = (v) => (v.p.z > 0 ? mix(jacket ? 0.098 : 0.078, jacket ? 0.07 : 0.045, ss(1.0, 1.38, v.p.y)) - flatX(v) : -1);
-      wear('cloth', (p) => (neckline(p) > NECK_Y - 0.03 ? shade(inner, 0.88) : inner), (p) => slim(p.x, p.y, p.z), [(v) => hem - v.p.y, (v) => neckline(v.p) - NECK_Y + 0.012], { cuts: { n: [NECK_Y - 0.03] } });
+      const inner = C(top.under || '#f1ede4'), gap = (v) => (v.p.z > 0 ? top.suit ? suitGap(v.p.y) - flatX(v) : mix(jacket ? 0.098 : 0.078, jacket ? 0.07 : 0.045, ss(1.0, 1.38, v.p.y)) - flatX(v) : -1);
+      const under = top.suit ? (p) => body(p) + 0.002 : (p) => slim(p.x, p.y, p.z);      // a suit sits close, so its edges stay clean
+      wear('cloth', (p) => (neckline(p) > NECK_Y - 0.03 ? shade(inner, 0.88) : inner), under, [(v) => hem - v.p.y, (v) => neckline(v.p) - NECK_Y + 0.012], { cuts: { n: [NECK_Y - 0.03] } });
+      // the tie lies on the shirt, under the jacket
+      if (top.tie) {
+        const tie = C(top.tie), at = (v, w) => (v.p.z > 0 ? flatX(v) - w : 1);
+        wear('cloth', () => tie, (p) => under(p) - 0.004, [(v) => at(v, tieHalf(v.p.y)), (v) => 0.95 - v.p.y, (v) => v.p.y - 1.342]);
+        wear('cloth', () => shade(tie, 1.3), (p) => under(p) - 0.009, [(v) => at(v, mix(0.017, 0.025, clamp((v.p.y - 1.338) / 0.045))), (v) => 1.338 - v.p.y, (v) => neckline(v.p) - NECK_Y + 0.004]);
+      }
       L.push({ ...shirtLook, edges: [...shirtEdges, (v, arm) => (arm ? -1 : gap(v))], d: (p, a) => shirt(p, a) - 0.005 + past(gap({ p })) });
+      // lapels are part of the jacket: the long one below, the collar piece above, and a notch between them
+      if (top.suit) {
+        const tone = main.clone().lerp(C('#ffffff'), 0.06), from = (y) => max(0, suitGap(y));
+        const piece = (w, y0, y1) => wear('cloth', () => tone, (p, a) => shirt(p, a) - 0.009, [(v) => (v.p.z > 0 ? flatX(v) - from(v.p.y) - w(v.p.y) * ss(0, 0.045, v.p.z) : 1), (v) => from(v.p.y) - flatX(v), (v) => y0(v) - v.p.y, (v) => v.p.y - y1(v)]);
+        piece((y) => 0.056 * clamp((y - 0.985) / 0.25), () => 0.985, (v) => 1.262 - flatX(v) * 0.12);
+        piece(() => 0.042, (v) => 1.268 - flatX(v) * 0.12, () => 1.4);
+      }
+
     } else L.push({ ...shirtLook, d: shirt });
   }
   if (hood) {
@@ -259,13 +277,15 @@ export function* dress(k, l) {
   }
   if (top.lines) for (const [x0, y0, x1, y1] of top.lines) patch(x0, y0, x1, y1, top.printColor || '#26262a');
   // jagged slivers, pointed at both ends: [x, y, x, y, width]
-  if (top.shards) for (const back of [false, true]) for (const [x0, y0, x1, y1, w] of top.shards) {
+  if (top.shards) for (const back of top.under ? [false] : [false, true]) for (const [x0, y0, x1, y1, w] of top.shards) {
     const n = max(3, Math.round(hypot(x1 - x0, y1 - y0) / 0.018)), pts = [], tris = [];
     for (let i = 0; i <= n; i++) { const t = i / n, r = w * 0.5 * min(1, t / 0.3, (1 - t) / 0.55), x = mix(x0, x1, t) + (i % 2 ? 0.0015 : -0.0015), y = mix(y0, y1, t); pts.push([x - r, y], [x + r, y]); }
     for (let i = 0; i < n; i++) { const a = i * 2; tris.push([a, a + 2, a + 1], [a + 1, a + 2, a + 3]); }
     flat('cloth', pts, tris, top.printColor || '#e9e6de', back);
   }
-  if (jacket && top.collar) for (let y = 1.26; y > 0.85; y -= 0.1) button(mix(0.098, 0.07, ss(1.0, 1.38, y)) + 0.012, y, '#efe9dc');
+  if (top.dots) for (let i = 0; i < 9; i++) for (const s of i % 2 ? [-0.5, 0.5] : [0]) { const y = 1.315 - i * 0.031, x = s * tieHalf(y); if (abs(x) + 0.006 < suitGap(y)) disc(x, y, 0.0028, top.dots); }
+  if (top.suit) button(0.008, 0.945, '#0c0c0e', 0.009);
+  if (jacket && top.collar && !top.suit) for (let y = 1.26; y > 0.85; y -= 0.1) button(mix(0.098, 0.07, ss(1.0, 1.38, y)) + 0.012, y, top.buttons || '#efe9dc');
   if (top.print === 'logo') for (const [y, words] of [[1.272, [[0.04, 0.066], [0.07, 0.098]]], [1.256, [[0.044, 0.094]]], [1.24, [[0.04, 0.058], [0.062, 0.098]]]]) for (const [x0, x1] of words) patch(x0, y - 0.0105, x1, y, top.printColor || '#26262a');
   if (top.print === 'sun') disc(0, 1.2, 0.05, top.printColor || '#e8a13c');
   if (top.print === 'flowers') { let i = 0; for (const [x, y] of [[-0.09, 1.27], [0.085, 1.2], [-0.055, 1.13], [0.1, 1.05], [-0.1, 0.99], [0.05, 0.94], [-0.045, 0.86], [0.1, 0.84]]) for (const back of [false, true]) disc(back ? -x : x, y, 0.031, [trim.clone().lerp(C('#ffffff'), 0.25), '#f3e9d2', top.printColor || '#e9a63a'][i++ % 3], back, i * 1.3, 5); }
@@ -289,12 +309,12 @@ export function* dress(k, l) {
   // Collars: one folded piece of cloth with real thickness. It stands up against the neck, turns over at the top
   // and comes down to rest just off the shirt, ending in two points.
   if (['polo', 'shirt', 'open'].includes(top.kind) || top.collar) {
-    const a1 = jacket ? 0.74 : open ? 0.66 : 0.17, N = 56, cache = new Map();         // a1: where the front ends are, as an angle from the middle
+    const a1 = top.suit ? 0.17 : jacket ? 0.74 : open ? 0.66 : 0.17, N = 56, cache = new Map();         // a1: where the front ends are, as an angle from the middle
     const out = (a, y) => { const key = `${a.toFixed(4)} ${y.toFixed(4)}`; let r = cache.get(key); if (r === undefined) { r = 0.24; for (let i = 0; i < 90; i++) { const d = at3(sin(a) * r, y, cos(a) * r); if (d < 0.0004) break; r -= max(d * 0.6, 0.0004); } cache.set(key, r); } return r; };
     const place = (a, y, lift) => { const r = max(out(a, y), out(a - 0.07, y) - 0.001, out(a + 0.07, y) - 0.001) + lift + (jacket ? 0.002 : 0); return V(sin(a) * r, y, cos(a) * r); };
     const section = (t) => {                                          // t: -1 one front end, 0 the back of the neck, 1 the other end
       const q = abs(t), s = t < 0 ? -1 : 1, a = s * (Math.PI - q * (Math.PI - a1)), f2 = ss(0.25, 1, q), tip = clamp((q - 0.74) / 0.26) ** 1.25;
-      const y = mix(1.456, open ? 1.392 : 1.404, f2), drop = mix(0.046, 0.05, f2) + tip * (open ? 0.036 : 0.034), ae = a + s * tip * (open || jacket ? 0.1 : 0.3);
+      const y = mix(1.456, open ? 1.392 : 1.404, f2), drop = mix(0.046, 0.05, f2) + tip * (open ? 0.036 : 0.034) - (top.suit ? 0.016 : 0), ae = a + s * tip * (top.suit ? 0.16 : open || jacket ? 0.1 : 0.3);
       const leaf = (v, lift) => place(mix(a, ae, v), y - drop * v, lift + 0.004 * v * (1 - v) * 4);
       const edge = leaf(1, 0.0085), under = leaf(1, 0.0025);
       // where the leaf leaves the neck it hangs free, straight from the fold to the shoulder, instead of hugging the neck
@@ -333,7 +353,7 @@ export function* dress(k, l) {
     hand('skin', tube([V(hx, WRIST + 0.045, 0.003), V(hx, 0.785, 0.01), V(hx, 0.73, 0.013)], profile([0, 0.022 * m, 0.021 * m], [0.35, 0.028 * h, 0.022 * h], [0.7, 0.038 * h, 0.02 * h], [1, 0.037 * h, 0.017 * h]), { nu: 11, nv: 7, out: V(1, 0, 0) }), hc);
     [0.028, 0.0095, -0.009, -0.027].forEach((z, i) => hand('skin', tube([V(hx, 0.755, 0.013 + z * h * 0.9), V(hx - s * 0.003, 0.705, 0.014 + z * 1.05 * h), V(hx - s * 0.011, [0.672, 0.664, 0.669, 0.681][i], 0.015 + z * h)], [0.0102 * h, 0.0102 * h], { nu: 6, nv: 3 }), hc));
     hand('skin', tube([V(hx, 0.8, 0.018), V(hx - s * 0.006, 0.762, 0.05), V(hx - s * 0.01, 0.73, 0.062)], [0.0135 * h, 0.0135 * h], { nu: 6, nv: 3 }), hc);
-    if (has(l, 'watch') && s > 0) { hand('tight', tube([V(hx, 0.88, 0), V(hx, 0.868, 0), V(hx, 0.856, 0)], [0.041 * m, 0.041 * m], { nu: 14, nv: 2, cap: 0.05 }), '#2a2622'); hand('shiny', blob([hx + s * 0.041 * m, 0.868, 0], [0.007, 0.018, 0.018], [0, 0, 0], 10, 6), '#c9ccd0'); }
+    if (has(l, 'watch') && s > 0) { hand('tight', tube([V(hx, 0.88, 0), V(hx, 0.868, 0), V(hx, 0.856, 0)], [0.041 * m, 0.041 * m], { nu: 14, nv: 2, cap: 0.05 }), l.watchColor || '#2a2622'); hand('shiny', blob([hx + s * 0.041 * m, 0.868, 0], [0.007, 0.018, 0.018], [0, 0, 0], 10, 6), '#c9ccd0'); }
     if (has(l, 'bracelet') && s < 0) hand('tight', tube([V(hx, 0.866, 0), V(hx, 0.861, 0), V(hx, 0.856, 0)], [0.039 * m, 0.039 * m], { nu: 12, nv: 2, cap: 0.05 }), l.braceletColor || l.extraColor || '#c9703c');
     for (let i = 0; i < 5; i++) { const x = s * (lx + 0.013 + (i - 2) * 0.0172), z = 0.17 - i * 0.0085 - (i === 0 ? 0.002 : 0); k.kind = 'skin'; k.add(tube([V(x * 1, 0.026, 0.115 - i * 0.004), V(x, 0.021, 0.15 - i * 0.006), V(x, 0.016, z)], [i ? 0.0098 : 0.0128, i ? 0.0105 : 0.0125], { nu: 7, nv: 3, out: V(0, 1, 0) }), skin.clone().lerp(warm, 0.32), foot, legM); }
     if (has(l, 'anklet') && s < 0) { k.kind = 'tight'; k.add(tube([V(s * lx, 0.142, -0.01), V(s * lx, 0.137, -0.01), V(s * lx, 0.132, -0.01)], [0.045 * n, 0.047 * n], { nu: 12, nv: 2, cap: 0.05 }), l.extraColor || '#c9703c', only(B['shin' + S]), legM); }

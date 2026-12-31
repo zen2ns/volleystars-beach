@@ -21,9 +21,9 @@
 </div>
 <script>
   // The friends, taller ones behind. Numbers are places in assets/cast.webp, which tests/cast.html makes.
-  [[0, 1, 5, 13, 4, 14, 7, 9, 2], [8, 18, 10, 6, 12, 3, 16, 17, 11, 15]].forEach(function (who, k) { who.forEach(function (n, i) {
+  [[0, 1, 5, 13, 4, 14, 19, 7, 9, 2], [8, 18, 10, 6, 12, 3, 16, 20, 17, 11, 15]].forEach(function (who, k) { who.forEach(function (n, i) {
     var s = document.createElement('i');
-    s.style.backgroundPosition = (n % 10) * 100 / 9 + '% ' + Math.floor(n / 10) * 100 + '%'; s.style.animationDelay = (i * 0.13 + k * 0.4 - 1.6).toFixed(2) + 's';
+    s.style.backgroundPosition = (n % 11) * 100 / 10 + '% ' + Math.floor(n / 11) * 100 + '%'; s.style.animationDelay = (i * 0.13 + k * 0.4 - 1.6).toFixed(2) + 's';
     document.querySelectorAll('#load .cast div')[k].appendChild(s);
   }); });
   window.loadTo = function (share, words) { document.querySelector('#load .bar b').style.transform = 'scaleX(' + share + ')'; if (words) document.getElementById('loadText').textContent = words; };

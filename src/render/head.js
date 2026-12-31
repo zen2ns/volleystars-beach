@@ -11,10 +11,10 @@ const WOMAN = [[1, 0, 0, 0], [0.95, 0.27, 0.24, -0.3], [0.82, 0.48, 0.5, -0.58],
 const ROUND = [[1, 0, 0, 0], [0.95, 0.29, 0.26, -0.32], [0.82, 0.5, 0.52, -0.6], [0.6, 0.65, 0.68, -0.78], [0.3, 0.72, 0.75, -0.86], [0, 0.738, 0.76, -0.82], [-0.2, 0.728, 0.757, -0.7], [-0.4, 0.68, 0.748, -0.47], [-0.57, 0.59, 0.735, -0.2], [-0.71, 0.465, 0.715, 0.06], [-0.82, 0.32, 0.685, 0.27], [-0.89, 0.17, 0.61, 0.4], [-0.891, 0, 0.5, 0.5]];
 // One person's face: the basic shape with the cheeks, jaw and chin made wider or narrower and the lower face longer or shorter.
 function shaped(l) {
-  const T = l.round ? ROUND : l.f ? WOMAN : MAN, { cheek = 1, jaw = 1, chin = 1, long = 1 } = l.shape || {};
+  const T = l.round ? ROUND : l.f ? WOMAN : MAN, { cheek = 1, jaw = 1, chin = 1, long = 1, tuck = 0 } = l.shape || {};
   if (!l.shape) return T;
   const wide = (y) => (y > -0.1 ? mix(cheek, 1, ss(0.1, 0.75, y)) : y > -0.55 ? mix(jaw, cheek, ss(-0.55, -0.1, y)) : mix(chin, jaw, ss(-0.88, -0.55, y)));
-  return T.map(([y, w, a, b]) => [y < -0.45 ? -0.45 + (y + 0.45) * long : y, w * wide(y), a, b]);
+  return T.map(([y, w, a, b]) => [y < -0.45 ? -0.45 + (y + 0.45) * long : y, w * wide(y), a - tuck * ss(-0.35, -0.95, y), b]).map((r, i, all) => (i === all.length - 1 && tuck ? [r[0], 0, (all[i - 1][2] + all[i - 1][3]) / 2, (all[i - 1][2] + all[i - 1][3]) / 2] : r));      // tuck: the chin set back
 }
 let table = MAN;                                         // set by head() for the person being built
 function row(y, f) {
@@ -104,13 +104,13 @@ export function head(k, l) {
     const sun = has(l, 'sunglasses'), gz = at(0.275, 0.02).z + 0.05;
     for (const s of [-1, 1]) {
       if (sun) add(blob([s * 0.27, 0.02, gz - 0.02], [0.185, 0.13, 0.035], [0.05, s * 0.3, 0]), x); else if (l.frames === 'square') {                 // big rounded squares, dark along the top and clear below
-        const g = grid(40, 7, (u, v) => { const t = u * 6.28319, q = v * 6.28319, c = Math.cos(t), n = Math.sin(t), r = (Math.abs(c) ** 3 + Math.abs(n) ** 3) ** (-1 / 3), th = 0.017 + 0.006 * Math.max(0, n); return V(c * r * (0.19 + th * Math.cos(q)), n * r * (0.162 + th * Math.cos(q)), th * Math.sin(q)); });
+        const g = grid(40, 7, (u, v) => { const t = u * 6.28319, q = v * 6.28319, c = Math.cos(t), n = Math.sin(t), r = (Math.abs(c) ** 3 + Math.abs(n) ** 3) ** (-1 / 3), th = (0.017 + 0.006 * Math.max(0, n)) * (l.thin ? 0.5 : 1); return V(c * r * (0.19 + th * Math.cos(q)), n * r * (0.162 + th * Math.cos(q)), th * Math.sin(q)); });
         g.rotateY(s * 0.26); g.translate(s * 0.285, 0.0, gz);
         add(g, (p) => C(x).lerp(C(l.browline || x), ss(0.05, 0.1, (p.y - HEAD[1]) / HS)));
       } else add(hoop([s * 0.27, 0.02, gz - 0.01], 0.155, 0.017, [1, 0.92, 1], [0, s * 0.28, 0]), x);
-      add(tube([V(s * 0.43, 0.05, gz - 0.07), V(s * 0.69 * sx, 0.07, 0.36), V(s * 0.745 * sx, 0.1, 0.08), V(s * 0.72 * sx, 0.125, -0.07)], [0.015, 0.015], { nu: 5, nv: 6 }), x);
+      add(tube([V(s * 0.43, 0.05, gz - 0.07), V(s * 0.69 * sx, 0.07, 0.36), V(s * 0.745 * sx, 0.1, 0.08), V(s * 0.72 * sx, 0.125, -0.07)], l.thin ? [0.009, 0.009] : [0.015, 0.015], { nu: 5, nv: 6 }), x);
     }
-    add(tube([V(-0.12, 0.05, gz + 0.005), V(0, 0.07, gz + 0.015), V(0.12, 0.05, gz + 0.005)], [0.016, 0.016], { nu: 5, nv: 4 }), x);
+    add(tube([V(-0.12, 0.05, gz + 0.005), V(0, 0.07, gz + 0.015), V(0.12, 0.05, gz + 0.005)], l.thin ? [0.009, 0.009] : [0.016, 0.016], { nu: 5, nv: 4 }), x);
   }
   k.kind = 'tight';
   if (has(l, 'headband')) add(band((d) => skull(d, f), 0.5, 0.075, 1.05, 0.055), x);
@@ -140,11 +140,12 @@ function mop(add, l, c, dk, f, k) {
   const mess = l.hair.messy || 0;                         // strands in uneven directions and lengths, lifting at the tips
   const ears = !!l.hair.ears, arch = (a) => (ears ? ss(1.3, 1.42, a) * ss(1.98, 1.86, a) : 0);
   const line = (ph) => { const a = Math.abs(ph); return mix(hang(ph), 0.19, arch(a)); };
-  const hang = (ph) => { const a = Math.abs(ph); return a < 1.25 ? mix(straight && !santa ? fringe + (l.hair.part ? 0.16 * ss(0.5, 0.0, Math.abs(ph - 0.12)) : 0.03 * Math.sin(ph * 9)) + 0.06 : l.hair.big ? 0.6 + 0.1 * ss(0.55, 0, Math.abs(ph - 0.1)) + 0.03 * Math.sin(ph * 11) : 0.58, length, ss(0.62, 1.2, a)) : mix(length, Math.min(length, -0.5), ss(1.4, 2.1, a)); };
+  const hang = (ph) => { const a = Math.abs(ph); return a < 1.25 ? mix(straight && !santa ? fringe + (l.hair.part ? 0.16 * ss(0.5, 0.0, Math.abs(ph - 0.12)) : 0.03 * Math.sin(ph * 9)) + 0.06 : l.hair.big ? (l.hair.low ?? 0.6) + 0.1 * ss(0.55, 0, Math.abs(ph - 0.1)) + 0.03 * Math.sin(ph * 11) : 0.58, length, ss(0.62, 1.2, a)) : mix(length, Math.min(length, -0.5), ss(1.4, 2.1, a)); };
   const thick = (d) => { let h = mix(side, top, ss(0.15, 0.8, d.y)); if (cap) h = Math.min(h, 0.05); if (tied) h = mix(h, 0.05, ss(0.3, 0.08, Math.abs(d.y - 0.5)) * ss(-0.3, 0.4, d.z)); return h; };
   add(sheet(ears ? 88 : 44, 16, () => 0, (ph) => Math.acos(line(ph)), (d, v) => skull(d, f).multiplyScalar(mix(0.97, 1.015 + thick(d) * (l.hair.big ? mix(0.72, 0.4, ss(0.2, 0.7, d.z)) : curly ? 0.72 : 0.6), Math.sqrt(1 - clamp((v - 0.86) / 0.14) ** 2)))), dk);
   k.minor = true;
-  const N = l.hair.big ? 330 : big ? 190 : curly ? 170 : straight ? 190 : 105, rnd = (i) => { const s = Math.sin(i * 127.1) * 43758.5; return s - Math.floor(s); };
+  const fine = !!l.hair.fine;                              // many thin, loosely curving strands
+  const N = l.hair.big ? 330 : fine ? 400 : big ? 190 : curly ? 170 : straight ? 190 : 105, rnd = (i) => { const s = Math.sin(i * 127.1) * 43758.5; return s - Math.floor(s); };
   const edge = l.hair.big ? 64 : 0;                       // big curls also tumble along the hairline round the face
   for (let i = 0; i < N + edge; i++) {
     const rim = i >= N, q0 = ((i - N) % 32 + 0.5) / 32 * 2.7 - 1.35, ph = rim ? q0 : i * 2.39996, y = rim ? Math.min(0.9, line(q0) + (i - N < 32 ? 0.035 : 0.16) + 0.05 * rnd(i + 1)) : 1 - (i + 0.5) / N * 1.55, r = Math.sqrt(1 - y * y), d = V(Math.sin(ph) * r, y, Math.cos(ph) * r), a = Math.atan2(Math.sin(ph), Math.cos(ph)), front = Math.abs(a) < 0.9;
@@ -152,16 +153,16 @@ function mop(add, l, c, dk, f, k) {
     const tint = c.clone().lerp(dk, rnd(i) * 0.7).multiplyScalar(0.92 + rnd(i + 9) * 0.22), h = thick(d);
     const on = (q, k) => { q.normalize(); return skull(q, f).multiplyScalar(1 + thick(q) * k); };
     if (curly) {
-      const t = V(rnd(i) - 0.5, rnd(i + 3) - 0.5, rnd(i + 5) - 0.5).cross(d).normalize(), b = d.clone().cross(t), z = (l.hair.big ? 0.19 : big ? 0.15 : 0.13) * (0.8 + rnd(i + 7) * 0.5), p = on(d.clone(), 0.72), up = Math.max(0.03, h * 0.26);
+      const t = V(rnd(i) - 0.5, rnd(i + 3) - 0.5, rnd(i + 5) - 0.5).cross(d).normalize(), b = d.clone().cross(t), z = (l.hair.big ? 0.19 : big ? 0.15 : 0.13) * (0.8 + rnd(i + 7) * 0.5) * (l.hair.strand || 1), p = on(d.clone(), 0.72), up = Math.max(0.03, h * 0.26);
       add(tube([p.clone().addScaledVector(t, -z).addScaledVector(d, -0.03), p.clone().addScaledVector(t, -z * 0.35).addScaledVector(d, up * 0.8 + 0.03).addScaledVector(b, z * 0.35), p.clone().addScaledVector(t, z * 0.5).addScaledVector(d, up * 0.55 + 0.03).addScaledVector(b, z * 0.2), p.clone().addScaledVector(t, z * 0.75).addScaledVector(d, -0.01).addScaledVector(b, -z * 0.5)], profile([0, 0.03, 0.03], [0.45, 0.062, 0.055], [1, 0.018, 0.018]), { nu: 5, nv: 5, out: d }), tint);
     } else {
       const sweep = y > 0.3 ? V(straight ? (l.hair.part ? Math.sign(d.x - 0.12) * 0.75 : 0.12) + (rnd(i) - 0.5) * (0.35 + mess * 1.1) : 0.55 + (rnd(i) - 0.5) * 0.7, lift ? 0.5 : -0.25, lift ? 0.15 : 0.8) : V((rnd(i) - 0.5) * 0.5, -1, 0), flow = sweep.addScaledVector(d, -sweep.dot(d)).normalize(), z = (y > 0.3 ? 0.3 : 0.26) * (0.8 + rnd(i + 2) * 0.5) * (l.hair.strand || 1);
       const g = (s, k) => { const q = d.clone().addScaledVector(flow, z * s); const low = (Math.abs(Math.atan2(q.x, q.z)) < 0.9 ? fringe - 0.1 : line(Math.atan2(q.x, q.z)) - 0.12 * (1 - arch(Math.abs(Math.atan2(q.x, q.z))))); const least = low - mess * 0.2 * (rnd(i + 11) - 0.35) * (1 - arch(Math.abs(Math.atan2(q.x, q.z)))); if (q.y < least) q.y = least; return on(q, k); };
-      const wave = d.clone().cross(flow).multiplyScalar((straight ? 0.012 : 0.045) * (rnd(i + 4) > 0.5 ? 1 : -1));
-      const lock = straight ? [g(-0.8, 0.35), g(-0.1, 0.62 + rnd(i) * 0.12), g(0.6, 0.6 + rnd(i + 1) * (0.12 + mess * 0.35)), g(1.15, 0.42 + mess * 0.75 * rnd(i + 6))] : [g(-0.7, 0.5), g(-0.1, 0.95 + rnd(i) * 0.25).add(wave), g(0.7, 0.9 + rnd(i + 1) * 0.3).sub(wave), g(1.35, lift ? 1.2 : 0.55).add(wave)];
+      const wave = d.clone().cross(flow).multiplyScalar((fine ? 0.05 : straight ? 0.012 : 0.045) * (rnd(i + 4) > 0.5 ? 1 : -1));
+      const lock = straight ? [g(-0.8, 0.35), g(-0.1, 0.62 + rnd(i) * 0.12), g(0.6, 0.6 + rnd(i + 1) * (0.12 + mess * 0.35)), g(1.15, 0.42 + mess * 0.75 * rnd(i + 6))].map((p, j) => (fine && j ? p.addScaledVector(wave, j === 2 ? -1 : 0.8).addScaledVector(d, 0.05 * rnd(i + 13)) : p)) : [g(-0.7, 0.5), g(-0.1, 0.95 + rnd(i) * 0.25).add(wave), g(0.7, 0.9 + rnd(i + 1) * 0.3).sub(wave), g(1.35, lift ? 1.2 : 0.55).add(wave)];
       const near = (p) => Math.abs(p.x) > 0.5 && ((p.y + 0.03) / 0.21) ** 2 + ((p.z + 0.05) / 0.17) ** 2 < 1;
       if (ears && lock.some((p, j) => near(p) || (j && (near(p.clone().lerp(lock[j - 1], 0.33)) || near(p.clone().lerp(lock[j - 1], 0.67)))))) continue;
-      add(tube(lock, straight ? profile([0, 0.05, 0.015], [0.35, 0.12, 0.03], [0.7, 0.105, 0.028], [1, 0.03, 0.01]) : profile([0, 0.03, 0.02], [0.35, 0.085, 0.04], [0.7, 0.066, 0.034], [1, 0.008, 0.008]), { nu: 5, nv: 6, out: d }), tint);
+      add(tube(lock, fine ? profile([0, 0.03, 0.02], [0.35, 0.062, 0.03], [0.7, 0.048, 0.024], [1, 0.006, 0.006]) : straight ? profile([0, 0.05, 0.015], [0.35, 0.12, 0.03], [0.7, 0.105, 0.028], [1, 0.03, 0.01]) : profile([0, 0.03, 0.02], [0.35, 0.085, 0.04], [0.7, 0.066, 0.034], [1, 0.008, 0.008]), { nu: 5, nv: 6, out: d }), tint);
     }
   }
 }
