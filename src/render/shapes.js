@@ -1,5 +1,4 @@
 // Small modelling kit: tubes, sculpted spheres, and a body made of coloured pieces that bend with bones.
-import { simplify } from './simplify.js';
 import * as THREE from '../../vendor/three.module.js';      // the full path, because background threads cannot use the short name
 export const V = (x, y, z) => new THREE.Vector3(x, y, z);
 export const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -131,21 +130,17 @@ export class Skin {
     }
     const parts = {}, put = (name, from, w, T) => { const a = new T(first.length * w); first.forEach((v, j) => { for (let c = 0; c < w; c++) a[j * w + c] = from[v * w + c]; }); parts[name] = [a, w]; };
     put('position', P, 3, Float32Array); put('normal', N, 3, Float32Array); put('color', K, 3, Float32Array); put('surf', F, 3, Float32Array); put('skinWeight', W, 4, Float32Array); put('skinIndex', I, 4, Uint16Array);
-    // after the full body: a lighter one for far away (finer at the face), and a light one that only casts the shadow
-    const pick = { position: parts.position[0], normal: parts.normal[0], color: parts.color[0] }, big = this.core.pos.length / 3;
-    const far = simplify(pick, index, 0, n, (y) => (y > 1.42 ? 0.017 : 0.03)), shade = simplify({ ...pick, color: null }, index, 0, big, 0.045);
-    const all3 = new (first.length < 65536 ? Uint16Array : Uint32Array)(n + far.length + shade.length); all3.set(index); all3.set(far, n); all3.set(shade, n + far.length);
-    return { parts, index: all3, full: n, far: far.length, shade: shade.length };
+    return { parts, index: first.length < 65536 ? new Uint16Array(index) : index, big: this.core.pos.length / 3 };
   }
 }
 // The thing to draw, from packed numbers.
-export function skinMesh({ parts, index, full, far, shade }, material, skeleton) {
+export function skinMesh({ parts, index, big }, material, skeleton) {
     const g = new THREE.BufferGeometry();
     for (const [name, [a, w]] of Object.entries(parts)) g.setAttribute(name, new THREE.BufferAttribute(a, w));
     g.setIndex(new THREE.BufferAttribute(index, 1));
     const m = new THREE.SkinnedMesh(g, material);
-    m.castShadow = m.receiveShadow = true; 
-    m.ranges = { full: [0, full], far: [full, far], shade: [full + far, shade] };
+    m.castShadow = m.receiveShadow = true; m.frustumCulled = false;
+    m.onBeforeShadow = () => { g.drawRange.count = big; }; m.onAfterShadow = () => { g.drawRange.count = Infinity; };
     m.bind(skeleton, new THREE.Matrix4());
     return m;
 }

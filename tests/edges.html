@@ -39,11 +39,9 @@ const alive = async () => { const a = g.renderer.info.render.frame; await wait(2
     for (const [name, v] of [['broken', '{oops'], ['null', 'null'], ['a list', '[]'], ['odd values', JSON.stringify({ teamSize: 99, difficulty: 'x', points: -3, sensitivity: 1e9, look: 2.5, quality: 'ultra', muted: 'yes' })], ['old', JSON.stringify({ look: 500 })]]) {
       localStorage.setItem(KEY, v); await load(); click('play'); await wait(150); ok(`saved settings: ${name}`, g.state === 'play' && await alive() && g.settings.points >= 7 && g.settings.sensitivity <= 2.5, JSON.stringify(g?.settings));
     }
-    // a computer too slow for the full picture: every frame is made late, first a little, then a lot
-    await load(); g.post.cpu = 0; const step = () => g.post.level, draw = g.post.render.bind(g.post); let late = 45;
-    g.post.render = (...a) => { const t = performance.now(); while (performance.now() - t < late * (g.post.level > 1 ? 0.2 : 1)); draw(...a); };
-    click('play'); await wait(7000); const low = step(); late = 0; ok('steps down when slow', low > 0, 'level ' + low); ok('still runs then', await alive());
-    delete g.post.render; g.post.hold = 1000; await wait(9000); ok('steps back up when there is room', step() < low, low + ' to ' + step());
+    // a slow computer: only the size of the picture may change, never below 80%, and every effect stays on
+    await load(); const draw = g.post.render.bind(g.post); g.post.render = (...a) => { const t = performance.now(); while (performance.now() - t < 45); draw(...a); };
+    click('play'); await wait(7000); ok('slow computer keeps its looks', g.post.scale >= 0.79 && g.post.rich && g.world.sea.mat.uniforms.mirrorOn.value === 1, g.post.scale + ''); ok('still runs then', await alive()); delete g.post.render;
     // the graphics card goes away and comes back
     const ext = g.renderer.getContext().getExtension('WEBGL_lose_context'); ext.loseContext(); await wait(500); ok('graphics card lost: pauses and says so', g.state === 'pause' && /graphics card/i.test(d.body.innerText), g.state);
     const again = new Promise((r) => { f.onload = () => r(true); }); ext.restoreContext(); ok('and reloads when it is back', await Promise.race([again, wait(6000)]));

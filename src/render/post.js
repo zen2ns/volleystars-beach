@@ -63,21 +63,9 @@ const FINAL = `${NOISE}${VIEWPOS} varying vec2 vUv; uniform sampler2D color, ao,
     gl_FragColor = vec4(c, 1.);
   }`;
 
-// What to give up on a computer that cannot keep up, least visible first; sharpness goes last. samples: smoothing of edges,
-// shadows: redraw them every so many frames, mirror: reflections in the sea, rich: contact shadows and light shafts, near: how close
-// (metres) people get their full detail.
-export const LEVELS = [
-  { scale: 1, samples: 4, shadows: 1, mirror: 1, rich: 1, near: 10 },
-  { scale: 1, samples: 2, shadows: 2, mirror: 1, rich: 1, near: 8 },
-  { scale: 1, samples: 2, shadows: 2, mirror: 0, rich: 0, near: 6 },
-  { scale: 0.85, samples: 2, shadows: 2, mirror: 0, rich: 0, near: 5 },
-  { scale: 0.72, samples: 2, shadows: 3, mirror: 0, rich: 0, near: 4 },
-  { scale: 0.6, samples: 2, shadows: 3, mirror: 0, rich: 0, near: 4 },
-];
-
 export class Post {
   constructor(renderer) {
-    this.r = renderer; this.levels = LEVELS; this.level = 0; this.scale = 1; this.rich = true; this.onLevel = () => {};
+    this.r = renderer; this.scale = 1; this.rich = true;
     this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.quad.frustumCulled = false;
     this.stage = new THREE.Scene(); this.stage.add(this.quad);
@@ -86,16 +74,15 @@ export class Post {
     this.m = { ao: mat(AO), shafts: mat(SHAFTS), rich: mat(FINAL, { RICH: 1 }), plain: mat(FINAL) };
     this.v = new THREE.Vector3();
     // real time between frames, and how long the graphics card takes, so the picture can be made a little smaller on slow ones
-    this.gl = renderer.getContext(); this.deep = !!(this.gl.getExtension('EXT_color_buffer_float') || this.gl.getExtension('EXT_color_buffer_half_float')); this.timer = this.gl.getExtension('EXT_disjoint_timer_query_webgl2'); this.queue = []; this.ms = 0; this.gap = 0; this.count = 0; this.hold = 4000; this.spent = 0; this.cpu = 0; this.was = 0; this.stuck = false; this.then = 0;
+    this.gl = renderer.getContext(); this.timer = this.gl.getExtension('EXT_disjoint_timer_query_webgl2'); this.queue = []; this.ms = 0; this.gap = 0; this.count = 0; this.hold = 240; this.then = 0;
   }
 
   resize(w, h, ratio, rich) {
-    const L = LEVELS[this.level];
-    this.size = [w, h, ratio]; this.want = rich; this.rich = rich && !!L.rich;
+    this.size = [w, h, ratio]; this.rich = rich;
     const W = Math.max(2, Math.round(w * ratio * this.scale)), H = Math.max(2, Math.round(h * ratio * this.scale));
     for (const k of ['main', 'aoT', 'shT']) this[k]?.dispose();
     const depthTexture = new THREE.DepthTexture(W, H, THREE.UnsignedIntType);
-    this.main = new THREE.WebGLRenderTarget(W, H, { type: this.deep ? THREE.HalfFloatType : THREE.UnsignedByteType, samples: L.samples, depthTexture });
+    this.main = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, samples: 4, depthTexture });
     this.aoT = new THREE.WebGLRenderTarget(W >> 1, H >> 1, { depthBuffer: false });
     this.shT = new THREE.WebGLRenderTarget(W >> 2, H >> 2, { type: THREE.HalfFloatType, depthBuffer: false });
     const u = this.u;
@@ -136,23 +123,14 @@ export class Post {
       if (!gl.getParameter(this.timer.GPU_DISJOINT_EXT) && ms < 200) { this.ms = this.ms ? this.ms * 0.92 + ms * 0.08 : ms; }
     }
     // Only frames that really come late count. (The graphics card's own time is no guide: laptops slow it down to save
-    // power whenever it has time to spare.)
+    // power whenever it has time to spare.) Never goes below 80%, so the picture always stays crisp.
     const now = performance.now(), gap = now - this.then; this.then = now;
-    if (gap > 1000 || !this.size) return;                                   // back from another tab
-    const slow = Math.min(gap, 120); this.gap = this.gap ? this.gap * 0.95 + slow * 0.05 : slow; this.count++; this.spent += slow;
-    const work = this.cpu > this.gap * 0.5;                                 // neither busy: the screen itself is slow, or saving power
-    const late = this.gap > 19.5 && !this.stuck && (!this.ms || this.ms > this.gap * 0.5 || (work && this.level < 2));
-    if (late && this.spent > 1500 && this.count > 12 && this.level < LEVELS.length - 1) {
-      if (!this.level) this.was = this.gap;
-      if (this.level > 3 && this.gap > this.was * 0.93) { this.stuck = true; this.setLevel(0); return; }      // none of it helped: give the looks back
-      this.hold = Math.min(120000, this.hold * 2);                          // wait longer before trying more again
-      // far too slow: do not crawl through every step
-      this.setLevel(this.level + (this.gap > 45 && this.level < LEVELS.length - 2 ? 2 : 1));
-    } else if (this.level && this.gap < 17.5 && this.spent > this.hold) this.setLevel(this.level - 1);
-  }
-  setLevel(n) {
-    this.level = n; this.scale = LEVELS[n].scale; this.ms = this.gap = this.count = this.spent = 0;
-    if (this.size) this.resize(...this.size, this.want);
-    this.onLevel(LEVELS[n]);
+    if (gap > 100 || !this.size) return;
+    this.gap = this.gap ? this.gap * 0.95 + gap * 0.05 : gap; this.count++;
+    const s = this.scale, late = this.gap > 19.5 && (!this.ms || this.ms > this.gap * 0.6);
+    let next = s;
+    if (late && this.count > 90) { next = Math.max(0.8, s - 0.1); if (next < s) this.hold = Math.min(7200, this.hold * 2); }        // and wait longer before trying the full size again
+    else if (this.gap < 17.5 && this.count > this.hold) next = Math.min(1, s + 0.1);
+    if (Math.abs(next - s) > 0.01) { this.scale = next; this.ms = this.gap = this.count = 0; this.resize(...this.size, this.rich); }
   }
 }

@@ -1,5 +1,4 @@
 // Collects coloured shapes into single meshes, so a whole beach is a handful of draw calls.
-import { simplify } from './simplify.js';
 import * as THREE from 'three';
 import { mergeGeometries } from '../../vendor/addons/BufferGeometryUtils.js';
 import { matte } from './surface.js';
@@ -31,12 +30,6 @@ export class Parts {
     const geo = mergeGeometries(this.geos);
     this.geos.forEach((g) => g.dispose());
     const mesh = new THREE.Mesh(geo, material);
-    const full = geo.index ? geo.index.count : 0;
-    if (cast && full > 6000) {                           // a lighter copy for casting the shadow
-      const a = geo.attributes, light = simplify({ position: a.position.array, normal: a.normal.array }, geo.index.array, 0, full, 0.05), all = new Uint32Array(full + light.length);
-      all.set(geo.index.array); all.set(light, full); geo.setIndex(new THREE.BufferAttribute(all, 1)); geo.setDrawRange(0, full);
-      mesh.onBeforeShadow = () => geo.setDrawRange(full, light.length); mesh.onAfterShadow = () => geo.setDrawRange(0, full);
-    }
     mesh.castShadow = cast; mesh.receiveShadow = receive;
     return mesh;
   }
