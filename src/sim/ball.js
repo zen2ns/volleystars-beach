@@ -8,11 +8,11 @@ const { netTop, netBottom, antenna } = C.court;
 // Moves the ball one step. Returns null or what it ran into:
 // 'tape' | 'net' | 'under' (below the net) | 'wide' (outside the antenna) | 'cross' | 'floor'
 export function stepBall(b, court) {
-  const pz = b.z, px = b.x, py = b.y;
+  const pz = b.z, px = b.x, py = b.y, g = G * (b.dip || 1);          // dip: topspin, pulls a boosted spike down faster
   b.x += b.vx * DT;
-  b.y += b.vy * DT - 0.5 * G * DT * DT;
+  b.y += b.vy * DT - 0.5 * g * DT * DT;
   b.z += b.vz * DT;
-  b.vy -= G * DT;
+  b.vy -= g * DT;
   let hit = null;
   if (pz !== 0 && pz * b.z <= 0) {
     const f = pz / (pz - b.z);
@@ -23,11 +23,11 @@ export function stepBall(b, court) {
       b.vz *= 0.4; b.vx *= 0.6;
       b.vy = 1.6 + Math.abs(b.vy) * 0.15;
       b.y = netTop + R * 0.6;
-      hit = 'tape';
+      hit = 'tape'; b.dip = 1;
     } else if (y > netBottom - R) {          // caught by the net, drops down
       b.x = x; b.y = y; b.z = Math.sign(pz) * (R + 0.02);
       b.vz *= -0.14; b.vx *= 0.35; b.vy = Math.min(b.vy, 0) * 0.4;
-      hit = 'net';
+      hit = 'net'; b.dip = 1;
     } else hit = 'under';
     if (b.z === 0) b.z = -Math.sign(pz) * 1e-4;
   }
@@ -37,7 +37,7 @@ export function stepBall(b, court) {
 
 // Plays the flight forward with the very same step, so a prediction is always exact.
 export function predict(ball, court) {
-  const b = { x: ball.x, y: ball.y, z: ball.z, vx: ball.vx, vy: ball.vy, vz: ball.vz };
+  const b = { x: ball.x, y: ball.y, z: ball.z, vx: ball.vx, vy: ball.vy, vz: ball.vz, dip: ball.dip };
   const path = [];
   let fault = null;
   for (let i = 0; i < 480; i++) {
@@ -64,6 +64,9 @@ export function arc(from, to, apex, clear = 0.3) {
     if (from.z * to.z >= 0 || a > 14 || heightAtNet(from, v) >= netTop + R + clear) return v;
   }
 }
+
+// The same flight, `k` times as fast: same path, same landing spot.
+export function hurry(b, k) { b.vx *= k; b.vy *= k; b.vz *= k; b.dip = k * k; }
 
 // Driven ball that arrives after about `time`; slowed until it clears the net by `clear`.
 export function drive(from, to, time, clear) {

@@ -243,6 +243,49 @@ export class Character {
       if (moving) Object.assign(p, legs);
       snap = 8;
     }
+    let whirl = 0, thump = null;
+    const legsOf = (q) => ({ tr: q.tr, tl: q.tl, kr: q.kr, kl: q.kl, wide: q.wide, plant: q.plant, lift: q.lift, skew: q.skew });
+    if (s.anim === 'drop' && s.grounded) {                // dropped it: shoulders sink, a shake of the head, a little kick at the sand
+      const T = CONFIG.player.feel.drop, w = ss(0, 0.16, t) * (1 - ss(T - 0.22, T, t)), kick = Math.sin(Math.PI * clamp((t - 0.42) / 0.36));
+      const u = { ...REST, lean: 0.4, nod: 0.6, ar: -0.36 + kick * 0.3, al: -0.36 - kick * 0.25, er: -0.14, el: -0.14, sr: 0.03, sl: 0.03, side: -0.04, twist: 0, tr: -0.2 - kick * 0.65, kr: 0.36 - kick * 0.05, tl: -0.2, kl: 0.38, wide: 0.06 };
+      if (moving) Object.assign(u, legsOf(p));
+      for (const q in u) p[q] = mix(p[q], u[q], w);
+      snap = 15;
+    }
+    if (s.anim === 'angry' && s.grounded) {               // "that was mine!": arms thrown out, then fists shaken with a stamp of the foot
+      const T = CONFIG.player.feel.angry, w = ss(0, 0.1, t) * (1 - ss(T - 0.25, T, t)) * ss(0.45, 0.8, left), out = 1 - ss(0.4, 0.55, t), a = Math.sin(t * 24), stamp = Math.sin(Math.PI * clamp((t - 0.5) / 0.26));
+      const u = { ...REST, lean: mix(0.24, -0.1, out), twist: mix(a * 0.09, 0, out), ar: mix(-0.55 + a * 0.28, -0.95, out), al: mix(-0.55 - a * 0.28, -0.95, out), er: mix(-1.5, -0.75, out), el: mix(-1.5, -0.75, out), sr: mix(0.3, 0.85, out), sl: mix(0.3, 0.85, out), wide: 0.15, tr: -0.2 - stamp * 0.95, kr: 0.34 + stamp * 1.0, tl: -0.2, kl: 0.34 };
+      if (moving) Object.assign(u, legsOf(p));
+      for (const q in u) p[q] = mix(p[q], u[q], w);
+      snap = 22;
+    }
+    if (s.anim === 'star' && s.grounded) {                // won it with a spike: one of three quick celebrations
+      const legs = legsOf(p), T = CONFIG.player.feel.star, end = ss(T - 0.22, T, t);
+      if (s.star === 0) {                                 // a full spin in the air, fist up, landing with both arms high
+        const f = clamp((t - 0.18) / 0.56), up = 4 * f * (1 - f), wind = 1 - ss(0.12, 0.22, t), land = ss(0.7, 0.8, t), dip = land * (1 - ss(0.8, 1.0, t));
+        whirl = ss(0, 1, f) * Math.PI * 2;
+        p = { ...REST, plant: up > 0.02 ? 0 : 1, lift: up * 0.46, wide: mix(0.05, 0.2, land), lean: wind * 0.4 - land * 0.08 + dip * 0.2, tr: -wind * 0.85 - up * 0.75 - land * 0.18 - dip * 0.5, kr: 0.05 + wind * 1.45 + up * 1.35 + land * 0.3 + dip * 0.8, tl: -wind * 0.85 - up * 0.1 - land * 0.18 - dip * 0.5, kl: 0.05 + wind * 1.45 + up * 0.55 + land * 0.3 + dip * 0.8,
+          ar: mix(mix(-2.9, 0.7, wind), -2.65, land), er: mix(-0.2, -0.1, land), sr: mix(0.08, 0.5, land), al: mix(mix(-0.9, 0.7, wind), -2.65, land), el: mix(-1.7, -0.1, land), sl: mix(0.2, 0.5, land), nod: -0.25 };
+        snap = 26;
+      } else if (s.star === 1) {                          // down on both knees, leaning back, pumping both fists
+        const b = Math.sin(t * 17), k = ss(0.02, 0.2, t) * (1 - end);
+        p = { ...REST, plant: 1 - k, lift: k * (0.075 - KNEE), wide: 0.17, tr: 0.12 * k, tl: 0.12 * k, kr: 1.5 * k, kl: 1.5 * k, lean: -0.34 * k - b * 0.05, ar: -1.0 - b * 0.4, al: -1.0 - b * 0.4, er: -1.85 + b * 0.22, el: -1.85 + b * 0.22, sr: 0.42, sl: 0.42, nod: -0.45 };
+        snap = 18;
+      } else {                                            // thumps their chest twice, then points to the sky
+        thump = moving ? null : { w: ss(0, 0.12, t) * (1 - ss(0.5, 0.6, t)), z: 0.33 };
+        const th = Math.max(0, Math.sin(clamp(t / 0.56) * Math.PI * 4 - Math.PI / 2)), pt = ss(0.56, 0.7, t), h = Math.sin((t - 0.6) * 15) * pt; if (thump) thump.z -= th * 0.17;
+        p = { ...REST, ar: mix(-0.82, -2.95, pt), er: mix(-1.75 - th * 0.5, -0.06, pt), sr: mix(0.15 - th * 0.6, 0.14, pt), al: mix(0.25, 0.42, pt), el: mix(-0.5, -1.7, pt), sl: mix(0.3, 0.62, pt), lean: mix(0.06 + th * 0.1, -0.12, pt), twist: mix(-0.12, 0.12, pt), tr: -0.24, tl: -0.24, kr: 0.44 - Math.max(0, h) * 0.3, kl: 0.44 - Math.max(0, h) * 0.3, wide: 0.17, lift: Math.max(0, h) * 0.03, nod: mix(0, -0.4, pt) };
+        snap = 26;
+      }
+      if (moving) { Object.assign(p, legs); whirl = 0; }
+    }
+    if (s.anim === 'dazed') {                             // knocked back, arms flying, then swaying with a hand to the head
+      const T = CONFIG.player.daze, hit = 1 - ss(0.1, 0.34, t), up = ss(T - 0.25, T, t), w = (1 - up) * ss(0.12, 0.4, t), a = t * 6.5 + this.phase;
+      p = { ...REST, plant: 1, lean: mix(0.1 + Math.cos(a) * 0.1 * w, -0.55, hit), side: Math.sin(a) * 0.2 * w, skew: Math.sin(a) * 0.07 * w, twist: Math.cos(a) * 0.12 * w, wide: 0.17,
+        tr: mix(-0.3 - Math.sin(a) * 0.1 * w, 0.22, hit), tl: mix(-0.3 + Math.sin(a) * 0.1 * w, -0.62, hit), kr: mix(0.6, 0.35, hit), kl: mix(0.6, 0.5, hit),
+        ar: mix(-2.2, -1.15, hit), er: mix(-2.2, -0.4, hit), sr: mix(0.52, 0.95, hit), al: mix(-0.15 + Math.cos(a) * 0.12 * w, -1.05, hit), el: mix(-0.35, -0.5, hit), sl: mix(0.34 + Math.sin(a) * 0.12 * w, 0.95, hit) };
+      snap = t < 0.15 ? 34 : 12;
+    }
     if (s.anim === 'sit') p = { ...REST, sit: 1, plant: 0, lift: -0.71, tr: -1.95, tl: -1.8, kr: 1.25, kl: 1.0, wide: 0.12, lean: 0.12 + breathe * 0.02, ar: -0.95, al: -0.95, er: -0.35, el: -0.35 };
 
     // ---- high five: hand goes up on the way over, then slaps through
@@ -267,6 +310,7 @@ export class Character {
     }
     if (go) Object.assign(go, { x: B3.s, y: by, z: B3.f });
     if (F5 && F5.clap >= 0) go = { kind: 'five', w: ss(-0.01, 0.045, F5.clap) * (1 - ss(0.12, 0.3, F5.clap)), x: F5.s, y: F5.y, z: F5.f };
+    if (thump) go = { kind: 'five', w: thump.w, x: -0.02, y: 1.2 * H, z: thump.z };                       // fist to the chest
     // the whole body steps in so the ball is where the arms can meet it: just above the brow, in front of the waist, over the right shoulder
     const best = go && { set: [0, 0.3], bump: [0, 0.5], spike: [-0.15, 0.36] }[go.kind], step = this.step;
     let sx = 0, sz = 0;
@@ -276,12 +320,17 @@ export class Character {
 
     // ---- eyes on the ball
     let ly = 0, lp = c.nod;
-    if (B3 && s.anim !== 'sad') {
+    if (s.anim === 'drop') { ly = Math.sin(t * 11) * 0.3 * ss(0.15, 0.3, t) * ss(0.95, 0.7, t); lp = 0.68; }
+    else if (s.anim === 'angry' && left > 0.6) { ly = clamp(s.glare || 0, -1.25, 1.25); lp = 0.02; }
+    else if (s.anim === 'star') lp = c.nod;
+    else if (B3 && s.anim !== 'sad') {
       const flat = Math.hypot(B3.f, B3.s);
       ly = clamp(Math.atan2(B3.s, B3.f), -1.15, 1.15) * (B3.f < -0.5 && Math.abs(B3.s) < 0.6 ? 0.3 : 1);
       lp = clamp(-Math.atan2(by - 1.6 * H, Math.max(0.5, flat)), -0.85, 0.55);
     } else if (s.calm) { ly = Math.sin(time * 0.43 + this.phase * 2) * 0.35; lp += Math.sin(time * 0.31 + this.phase) * 0.06; }
-    this.look3.yaw = damp(this.look3.yaw, ly, 9, dt); this.look3.pitch = damp(this.look3.pitch, lp, 9, dt);
+    const dazed = s.anim === 'dazed', turn = dazed ? 24 : 9;
+    if (dazed) { const a = t * 6.5 + this.phase, w = ss(0.15, 0.4, t); ly = Math.sin(a) * 0.42 * w; lp = mix(-0.8, 0.12 + Math.cos(a) * 0.3, w); }      // snaps back, then rolls around
+    this.look3.yaw = damp(this.look3.yaw, ly, turn, dt); this.look3.pitch = damp(this.look3.pitch, lp, turn, dt);
 
     const arm = (S, x, side, z, e) => {
       b[B['arm' + S]].rotation.set(x, 0, side * z); b[B['fore' + S]].rotation.set(e, 0, 0);
@@ -296,7 +345,7 @@ export class Character {
     // bent legs lower the hips so the feet stay on the sand
     const U = HIP - KNEE, L = KNEE - ANKLE, reach = (th, kn, z) => (U * Math.cos(th) + L * Math.cos(th + kn)) * Math.cos(z) + ANKLE;
     b[B.hips].position.set(0, mix(HIP, Math.max(reach(c.tr, c.kr, c.skew - c.wide), reach(c.tl, c.kl, c.skew + c.wide)), c.plant) + c.lift, 0);
-    b[B.hips].rotation.set(c.tilt, 0, -c.side * 0.3);
+    b[B.hips].rotation.set(c.tilt, whirl, -c.side * 0.3);
     this.sink = damp(this.sink, s.anim === 'dive' ? 0.065 : 0.032, 14, dt);                 // feet, or a whole body, settle into the sand
     this.body.position.set(step.x, -this.sink * ss(0.2, 0, this.root.position.y) * (this.soft ? 1 : 0), step.z);
     if (go && go.w > 0.001) this.reach(go, H);
@@ -347,6 +396,10 @@ export class Character {
     if (s.anim === 'whiff' && t < 0.7) to = { curl: -0.012, open: 0.04, brow: 0.03, sad: 0.1 };                       // oops
     if (s.anim === 'cheer') { to = mood % 5 === 2 || mood % 5 === 4 ? { curl: 0.062, open: 0.045, brow: 0.016, sad: 0 } : { curl: 0.058, open: 0.1, brow: 0.028, sad: 0 }; speed = 9; }
     if (s.anim === 'sad') { to = { curl: -0.036, open: 0, brow: mood % 4 === 3 ? -0.02 : 0.008, sad: mood % 4 === 3 ? -0.12 : 0.16 }; speed = 5; }
+    if (s.anim === 'drop') { to = { curl: -0.044, open: 0, brow: 0.012, sad: 0.24 }; speed = 11; }
+    if (s.anim === 'angry' && left > 0.5) { to = { curl: -0.032, open: t < 0.75 ? 0.05 + 0.04 * Math.sin(t * 20) : 0, brow: -0.042, sad: -0.32 }; speed = 18; }
+    if (s.anim === 'star') { to = { curl: 0.06, open: 0.11, brow: s.star === 1 ? -0.01 : 0.03, sad: s.star === 1 ? -0.1 : 0 }; speed = 14; }
+    if (s.anim === 'dazed') { to = t < 0.3 ? { curl: -0.02, open: 0.11, brow: 0.04, sad: 0.05 } : { curl: -0.03, open: 0.05, brow: 0.02, sad: 0.24 }; speed = 20; }
     for (const k in to) m[k] = damp(m[k], to[k], speed, dt);
     const h = this.home, up = m.curl * 0.62, mid = -m.curl * 0.38;                                                    // a smile lifts the corners and dips the middle
     b[B.mouthL].position.y = h[0] + up * HS; b[B.mouthR].position.y = h[1] + up * HS;

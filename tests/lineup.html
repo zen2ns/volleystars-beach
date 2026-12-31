@@ -6,11 +6,12 @@
 import * as THREE from 'three';
 import { Character, STILL } from '../src/render/character.js';
 import { LOOKS, TEAMS } from '../src/looks.js';
+const names = new URLSearchParams(location.search).get('who')?.split(',');
 const only = new URLSearchParams(location.search).get('from') || 0, face = new URLSearchParams(location.search).has('face'), W = 1600, H = 1000;
 const r = new THREE.WebGLRenderer({ antialias: true }); r.setSize(W, H); r.setPixelRatio(devicePixelRatio); r.setScissorTest(true); r.setClearColor('#bfe6ea');
 document.body.append(r.domElement);
 const back = new URLSearchParams(location.search).has('back'), some = +new URLSearchParams(location.search).get('n') || LOOKS.length, cols = some > 4 ? 8 : 4, w = W / cols, h = some > 4 ? H / 2 : H;
-LOOKS.slice(+only, +only + some).forEach((l, i) => {
+(names ? names.map((n) => LOOKS.find((l) => l.name === n)) : LOOKS.slice(+only, +only + some)).forEach((l, i) => {
   const s = new THREE.Scene(); s.background = new THREE.Color('#2a3350'); const c = new Character(l, TEAMS[i % 2]);
   s.add(new THREE.HemisphereLight('#e6f6ff', '#f2c98d', 1.55));
   const d = new THREE.DirectionalLight('#fff0d2', 2.3); d.position.set(-4, 8, 7); s.add(d, c.root);

@@ -1,0 +1,31 @@
+<!doctype html><meta charset="utf-8"><title>Rally flow test</title><style>body{font:14px/1.6 monospace;padding:20px;white-space:pre-wrap}</style><body>running...
+<script type="module">
+// How varied rallies are: what happens on one side of the net after a spike, a serve or a free ball comes over.
+// clean = pass, set, spike. scramble = second touch only kept it up. straight over = the pass crossed the net by accident. lost = the point ended there.
+// hard = spikes over 12 m/s.
+// off = how far the pass came down from the setter's spot (middle, and the worst tenth). ?n= matches each, ?src= other code to compare with.
+const q = new URLSearchParams(location.search), n = +q.get('n') || 12, base = new URL('../' + (q.get('src') || 'src') + '/sim/', location.href), jobs = [];
+for (const [size, diff] of [[2, 'easy'], [2, 'medium'], [2, 'hard'], [3, 'medium'], [4, 'medium'], [4, 'hard'], [6, 'medium'], [6, 'hard']]) jobs.push({ size, diff });
+for (const size of [2, 4]) jobs.push({ size, diff: 'medium', human: true });
+const code = `import { Match } from '${base}match.js'; import { botInput } from '${base}bot.js';
+onmessage = (e) => { const { id, size, diff, human, n } = e.data, T = { hard: {}, spike: {}, serve: {}, free: {} }, off = { hard: [], spike: [], serve: [], free: [] }; let ral = 0, tou = 0, wins = 0, dead = 0, all = 0;
+  for (let s = 0; s < n; s++) { const cards = Array.from({ length: size * 2 }, (_, i) => [1, 2, 3, 4].map((k) => 3 + ((s * 7 + i * 5 + k * k * 3) % 7))), m = new Match({ size, difficulty: diff, seed: 70 + s, human: !!human, cards }), st = {}; let o = null, g = 0;
+    const end = (how) => { if (!o) return; T[o.from][how] = (T[o.from][how] || 0) + 1; o = null; };
+    let from = null;
+    while (m.phase !== 'over' && g++ < 200000) { m.step(human ? botInput(m, st) : undefined);
+      for (const e of m.events) { if (e.type === 'point') { end('lost'); from = null; continue; } if (e.type !== 'hit') continue;
+        const k = e.kind, t = e.player.team.i;
+        if (k === 'block') { o = null; from = null; continue; }
+        if (o && t !== o.t) end('straight over');
+        if (k === 'serve') { from = 'serve'; continue; }
+        if (!o) { if (from && k === 'pass') { o = { t, from, sets: 0, two: '' }; const f = m.flight, p = f.path.find((q) => q.vy < 0 && q.y < 2) || f; off[from].push(Math.hypot(p.x - e.player.side * 0.4, p.z - e.player.side * 1.5)); if (human && !e.player.human) 0; } from = k === 'over' ? 'free' : k === 'spike' || k === 'tip' ? (e.speed > 12 ? 'hard' : 'spike') : from; if (k === 'over') from = 'free'; else if (k === 'pass') from = 'free'; continue; }
+        if (k === 'set') o.two = 'set'; else if (k === 'pass') o.two = 'save';
+        if (k === 'spike' || k === 'tip') { end('clean'); from = e.speed > 12 ? 'hard' : 'spike'; } else if (k === 'over') { end(o.two === 'save' ? 'scramble' : 'set, then over'); from = 'free'; } }
+      m.events.length = 0; }
+    ral += m.stats.rallies; tou += m.stats.touches; wins += m.winner === 0; }
+  const line = (k) => { const x = T[k], sum = Object.values(x).reduce((a, b) => a + b, 0) || 1, d = off[k].sort((a, b) => a - b); return '   after a ' + k.padEnd(5) + ' (' + String(sum).padStart(4) + '): ' + ['clean', 'set, then over', 'scramble', 'straight over', 'lost'].map((h) => h + ' ' + String(Math.round(100 * (x[h] || 0) / sum)).padStart(2) + '%').join(', ') + ' | off ' + (d[d.length >> 1] || 0).toFixed(1) + ' / ' + (d[Math.floor(d.length * 0.9)] || 0).toFixed(1) + ' m'; };
+  postMessage({ id, line: (human ? 'you ' : 'ai  ') + diff + ' ' + size + 'v' + size + ': touches/rally ' + (tou / ral).toFixed(1) + ', won ' + wins + '/' + n + '\\n' + ['hard', 'spike', 'serve', 'free'].map(line).join('\\n') }); };`;
+const src = URL.createObjectURL(new Blob([code], { type: 'text/javascript' })), out = [], todo = jobs.map((j, id) => ({ ...j, id, n }));
+await Promise.all(Array.from({ length: Math.min(8, Math.max(1, navigator.hardwareConcurrency - 2)) }, () => new Promise((ok) => { const w = new Worker(src, { type: 'module' }); const next = () => { const j = todo.shift(); if (j) w.postMessage(j); else { w.terminate(); ok(); } }; w.onmessage = (e) => { out[e.data.id] = e.data.line; next(); }; w.onerror = (e) => { window.result = 'failed ' + e.message; document.body.textContent = window.result; }; next(); })));
+window.result ||= out.join('\n'); document.body.innerText = window.result;
+</script>

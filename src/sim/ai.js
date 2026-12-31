@@ -40,6 +40,23 @@ function findContact(m, p, kind, path) {
   return null;
 }
 
+// A ball coming at a computer player is played as it arrives, not chased once it has gone past. Soft spikes give them
+// time to take a step and use their hands, so those count from further away and higher up.
+function findClose(m, p, path) {
+  const soft = isSoft(m);
+  let best = null, bestD = soft ? P.closeSoft : P.closeBall;
+  for (let i = Math.ceil((p.skill.react + p.dazed) / DT); i < path.length; i++) {
+    const s = path[i], q = path[i - 1];
+    if (!q || s.vy > 0 || s.y > (soft ? 2.2 : 1.95) || s.y < 0.35 || s.z * p.side < 0.15) continue;
+    if (!soft && hyp(s.x - q.x, s.z - q.z) / DT < 4.5) continue;                    // slow ones can drop into the usual spot
+    const d = hyp(s.x - p.x, s.z - p.z);
+    if (d < bestD) { bestD = d; best = { kind: 'bump', close: true, soft, x: s.x, y: s.y, z: s.z, t: m.time + (i + 1) * DT + m.ball.stick }; }
+  }
+  return best;
+}
+
+const isSoft = (m) => (m.lastKind === 'spike' || m.lastKind === 'tip') && hyp(m.ball.vx, m.ball.vy, m.ball.vz) < P.softBall;
+
 const runTime = (p, c, react) =>
   react + Math.max(0, hyp(c.x - p.x, c.z - p.z) - 0.5) / p.run;
 
@@ -58,12 +75,12 @@ export function planTouch(m, { noAttack = false, not = null } = {}) {
   let best = null; const could = [];
   for (const p of team.players) {
     if (p === not || (p === m.lastPlayer && m.lastKind !== 'block')) continue;
-    const react = p.human ? 0.15 : own ? p.skill.react * 0.4 : p.skill.react;
+    const react = (p.human ? 0.15 : own ? p.skill.react * 0.4 + m.shock : p.skill.react) + p.dazed + (m.struck !== null && !p.human ? P.surprise : 0) + (p === m.lastPlayer ? P.blockGap : 0);
     const kinds = nth === 1 ? ['bump', 'low'] : nth === 2 ? ['set', 'bump', 'low']
-      : noAttack ? ['set', 'bump', 'low'] : ['attack', 'set', 'bump', 'low'];
+      : noAttack || m.lastKind !== 'set' ? ['set', 'bump', 'low'] : ['attack', 'set', 'bump', 'low'];
     let pick = null;
     for (const k of kinds) {
-      const c = findContact(m, p, k, pred.path);
+      const c = (k === 'bump' && nth === 1 && !p.human && findClose(m, p, pred.path)) || findContact(m, p, k, pred.path);
       if (!c) continue;
       const need = runTime(p, c, react) + (k === 'attack' ? RISE * 0.6 : 0);
       const slack = c.t - m.time - need;
@@ -73,6 +90,7 @@ export function planTouch(m, { noAttack = false, not = null } = {}) {
     if (!pick) continue;
     // Plenty of time is as good as lots of time; after that, the closest player goes.
     let score = Math.min(pick.slack, 0.25) - 0.1 * hyp(pick.x - p.x, pick.z - p.z);
+    if (pick.close && pick.soft && pick.slack >= 0) score += 0.4;      // it is coming at them: nobody else runs across for it
     if (p.human && nth === 1) score += C.human.receiveBias;
     if (nth === 2 && m.size > 2 && isFront(m, p)) score += 0.2;
     if (nth === 3 && p === m.setFor) score += 2;
@@ -91,10 +109,10 @@ export function planTouch(m, { noAttack = false, not = null } = {}) {
 
   const { w, l } = m.court;
   const out = Math.max(Math.abs(pred.x) - w, Math.abs(pred.z) - l);
-  best.leave = !own && out > 0.15 + (best.player.human ? 0 : Math.abs(m.gauss()) * best.player.skill.judge);
+  best.leave = !own && m.struck === null && out > 0.15 + (best.player.human ? 0 : Math.abs(m.gauss()) * best.player.skill.judge);
   best.team = team;
   best.nth = nth;
-  best.start = m.time + (own ? best.player.skill.react * 0.4 : best.player.skill.react);
+  best.start = m.time + (own ? best.player.skill.react * 0.4 + m.shock : best.player.skill.react) + (m.struck !== null ? P.surprise : 0);
   m.plan = best;
 
   if (best.kind === 'attack') {
@@ -102,7 +120,7 @@ export function planTouch(m, { noAttack = false, not = null } = {}) {
     const want = m.size <= 2 ? 1 : m.size <= 4 ? 1 : 2;
     const humanUp = other.players.some((q) => q.human && Math.abs(q.z) < 2.6);
     const list = other.players
-      .filter((q) => !q.human && (m.size === 2 || isFront(m, q)))
+      .filter((q) => !q.human && !q.dazed && (m.size === 2 || isFront(m, q)))
       .sort((a, b) => Math.abs(a.x - best.x) - Math.abs(b.x - best.x));
     for (const q of list) {
       if (m.blockers.length + (humanUp ? 1 : 0) >= want) break;
@@ -130,6 +148,7 @@ export function chooseSet(m, p, aim) {
     let x = clamp(q.x, -w * 0.72, w * 0.72);
     if (m.size > 2) x = clamp(basePos(m, q).x, -w * 0.72, w * 0.72);
     let score = m.rng() + (isFront(m, q) ? 0.8 : 0) - 0.16 * hyp(q.x - x, q.z - side * S.attackZ);
+    if (q.dazed) score -= 2;
     if (aim) score -= Math.abs(aim.x - x) * 0.6;          // you steer your sets with your aim
     if (!best || score > best.score) best = { score, player: q, x };
   }
@@ -163,6 +182,7 @@ export function chooseShot(m, p, soft = false) {
 
 export function aiTick(m, p) {
   if (p.dive) { m.diveTouch(p); return; }
+  if (p.fumble && m.phase === 'rally') { m.steer(p, 0, 0); return; }
   if (p.five) { m.fiveMove(p); return; }
   if (m.phase === 'over') { m.steer(p, 0, 0); return; }
   if (m.server === p && (m.phase === 'ready' || m.phase === 'serve')) {
@@ -188,7 +208,8 @@ function playBall(m, p, pl) {
   const attack = pl.kind === 'attack';
   const b = m.ball;
   // how rushed they are: the share of the time left that the run takes. Fast runners get set; slow ones hit on the move.
-  if (pl.rush === undefined) pl.rush = clamp(hyp(pl.x - p.x, pl.z - p.z) / p.run / Math.max(0.1, left), 0, 1.3);
+  if (pl.rush === undefined) pl.away = clamp((hyp(pl.x - p.x, pl.z - p.z) - P.easyReach) / 1.6, 0, 1);      // 0: right on top of them, 1: a proper run
+  if (pl.rush === undefined) pl.rush = clamp(Math.max(0, hyp(pl.x - p.x, pl.z - p.z) - P.easyReach) / p.run / Math.max(0.1, left), 0, 1.3);
   let tx = pl.x, tz = pl.z + p.side * (attack ? 0.4 : pl.kind === 'set' ? 0.33 : 0.46);
   let pace = p.skill.speed;
   if (attack && p.grounded && left > RISE + 0.46) tz += p.side * 2.1;      // hang back, then take a run-up
@@ -214,25 +235,30 @@ function playBall(m, p, pl) {
   }
 
   const gap = hyp(pl.x - p.x, pl.z - p.z);
-  if (left < 0.3 && left > 0.03 && gap > P.reachGround + left * p.skill.speed && gap < P.reachGround + 2.2) {
-    m.dive(p, pl.x - p.x, pl.z - p.z);
-    return;
+  // Can't get there on foot, or only just: throw yourself at it, late enough to arrive with the ball. Perception decides how far away
+  // a ball they still go for, how often they try, and (in match.js) how fast and how well they get it.
+  const e = p.reflex, far = gap - P.reachGround, flight = Math.max(0.1, (gap - 1.1) / (P.diveSpeed * (1 + C.stats.dive * e)));
+  const stretch = pl.nth === 1 && pl.rush > P.diveRush && gap > 0.9 && hyp(b.vx, b.vy, b.vz) > 8;
+  if (left > 0.03 && (stretch || far > left * p.skill.speed) && far < P.diveRange * (1 + C.stats.diveRange * e) && left <= flight + 0.04) {
+    if (pl.brave === undefined) pl.brave = m.rng() < P.diveTry * (1 + 0.4 * e);
+    if (pl.brave) { m.dive(p, pl.x - p.x, pl.z - p.z); return; }
   }
   if (left > 0) return;
   if (hyp(b.x - p.x, b.z - p.z) <= P.reachGround && m.canTouch(p) && b.y < 2.4) {
     const speed = hyp(b.vx, b.vy, b.vz), k = p.skill;
-    if (pl.nth === 1 && m.rng() < missChance(m, speed, k) * (0.2 + 1.5 * pl.rush)) {   // too hot to handle
-      m.setAnim(p, 'whiff');
-      planTouch(m, { not: p });
+    if (pl.nth === 1 && m.rng() < fumbleChance(m, speed, k, pl)) {   // too hot to handle
+      m.setAnim(p, 'whiff'); m.dropper = p;
+      if (m.headedFor(p)) m.slipThrough(p); else planTouch(m, { not: p });
       return;
     }
     const q = (pl.nth === 1 ? k.dig : k.q) + m.gauss() * 0.13 + 0.12 - 0.24 * pl.rush - Math.max(0, speed - 9) * 0.035;
-    m.contact(p, 'play', q, null);
+    m.contact(p, 'play', q, null, null, { run: Math.min(1, pl.rush), away: pl.away, reach: pl.kind });
   } else planTouch(m, { not: gap < 3 ? null : p });
 }
 
 // Winners come together, losers walk it off.
 function betweenPoints(m, p) {
+  if (p.feeling && p.feeling.name === 'star') { m.steer(p, 0, 0); return; }      // their moment
   const t = m.phaseT, team = p.team.players;
   if (p.team.i === m.serving) {
     let cx = 0, cz = 0;
@@ -270,6 +296,9 @@ function holdPosition(m, p, pl) {
         const free = p.team.players.filter((q) => q !== pl.player && !q.human);
         const near = free.sort((a, b) => Math.abs(basePos(m, a).z) - Math.abs(basePos(m, b).z) || a.id - b.id)[0];
         if (near === p) { x = p.side * 0.4; z = p.side * 2; }
+      } else if (pl.nth === 2 && pl.kind !== 'set') {
+        x = base.x * 0.55 + pl.x * 0.45;                  // a scramble: come closer, the next one could go anywhere
+        z = p.side * clamp((base.z * 0.5 + pl.z * 0.5) * p.side, 2.4, m.court.l);
       } else if (pl.nth === 2 && (isFront(m, p) || m.size <= 3)) {
         z = p.side * 3.1;                                 // get ready to attack
         x = clamp(base.x, -w * 0.72, w * 0.72);
@@ -297,7 +326,13 @@ function holdPosition(m, p, pl) {
 }
 
 // Chance a defender misplays a hard ball. Bigger teams cover more sand, so each dig gets harder.
-function missChance(m, speed, k) {
+// The same with the run counted in: hardly ever right on top of them (least of all a soft ball), often at full stretch.
+function fumbleChance(m, speed, k, pl) {
+  const spiked = m.lastKind === 'spike' ? P.openSand * k.whiff * pl.away * Math.min(1, pl.rush) : 0;
+  return clamp(missChance(m, speed, k) * (0.07 + 0.2 * pl.away + 1.8 * pl.rush * pl.away) + spiked, 0, 0.92) * (pl.close && pl.soft ? P.softMiss : 1) + (pl.close && pl.soft ? P.softSlip : 0);
+}
+
+export function missChance(m, speed, k) {
   const served = m.lastKind === 'serve' ? 0.2 : 1;
   const block = m.lastKind === 'block' ? 0.6 : 1;
   return clamp(((speed - 6.5) / 9) * k.whiff * served * block * (1 + (m.size - 2) * 0.13), 0, 0.85);
@@ -308,6 +343,6 @@ export function coverForHuman(m) {
   const pl = m.plan, p = pl && pl.player;
   if (!p || !p.human || pl.leave || p.dive || !p.grounded || p.swing) return;
   const left = pl.t - m.time;
-  const need = Math.max(0, hyp(pl.x - p.x, pl.z - p.z) - P.reachGround - 0.4) / p.run;
-  if (left > 0.12 && need > left) planTouch(m, { not: p });
+  const need = Math.max(0, hyp(pl.x - p.x, pl.z - p.z) - P.reachGround - 0.4 - 0.5 * Math.max(0, p.edge.perception)) / p.run;
+  if (left > 0.12 && need > left) { planTouch(m, { not: p }); if (m.plan) m.plan.handed = true; }      // still fair for you to take, if you make it after all
 }

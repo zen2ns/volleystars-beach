@@ -12,6 +12,7 @@ export class CameraRig {
     this.pos = new THREE.Vector3(0, 4, 16);
     this.look = new THREE.Vector3(0, 1, 0);
     this.turn = 0;
+    this.tilt = 0;
     this.shake = 0;
     this.snap = true;
   }
@@ -19,15 +20,24 @@ export class CameraRig {
   // p, b: smoothed positions of you and the ball; turn: how far you look to the right, in radians
   update(dt, p, b, turn = 0) {
     const c = this.cam, wide = clamp(1.5 / c.aspect, 1, 1.7);
-    const z = this.zoom * wide, k = this.snap ? 1e3 : 6;
-    this.pos.set(damp(this.pos.x, p.x * 0.86, k, dt), damp(this.pos.y, 3.0 * z + 0.25 + p.y * 0.25, k, dt), damp(this.pos.z, p.z + 5.9 * z, k, dt));
+    // Very high balls: step back to leave more room, and further when the ball is above or behind you.
+    const sky = clamp(b.y - 4.6, 0, 3), over = clamp(b.z - p.z + 1.2, 0, 4) * clamp((b.y - 3.6) / 1.5, 0, 1) * 0.85;
+    const z = this.zoom * wide * (1 + sky * 0.13), k = this.snap ? 1e3 : 6;
+    this.pos.set(damp(this.pos.x, p.x * 0.86, k, dt), damp(this.pos.y, 3.0 * z + 0.25 + p.y * 0.25, k, dt), damp(this.pos.z, p.z + 5.9 * z + over, k, dt));
     const high = clamp(b.y - 3.2, 0, 5);
     this.look.set(damp(this.look.x, p.x * 0.62 + b.x * 0.22, k, dt), damp(this.look.y, 1.3 + high * 0.45, k * 0.8, dt), damp(this.look.z, p.z - 4.6, k, dt));
     this.turn = damp(this.turn, turn, this.snap ? 1e3 : 16, dt);
     const cs = Math.cos(this.turn), sn = Math.sin(this.turn);       // swing around your player, who stays put on screen
     const swing = (v, to) => { const x = v.x - p.x, z = v.z - p.z; return to.set(p.x + x * cs - z * sn, v.y, p.z + x * sn + z * cs); };
     swing(this.pos, c.position);
-    c.lookAt(swing(this.look, T));
+    swing(this.look, T);
+    // Tilt up just enough to keep a high ball below the top edge, but never so far that your player leaves the picture.
+    const e = c.position, fx = T.x - e.x, fz = T.z - e.z, flat = Math.hypot(fx, fz) || 1;
+    const ahead = ((b.x - e.x) * fx + (b.z - e.z) * fz) / flat, pitch = Math.atan2(T.y - e.y, flat);
+    const need = Math.atan2(b.y - e.y, Math.max(ahead, 0.8)) - 0.32;     // the edge is 0.47 radians from the middle, and the score sits just below it
+    this.tilt = damp(this.tilt, Math.max(0, Math.min(need, Math.max(pitch, 0.27)) - pitch), this.snap ? 1e3 : 20, dt);
+    T.y = e.y + Math.tan(pitch + this.tilt) * flat;
+    c.lookAt(T);
     if (this.shake > 0.001) {
       c.position.x += (Math.random() - 0.5) * this.shake; c.position.y += (Math.random() - 0.5) * this.shake;
       this.shake *= Math.exp(-11 * dt);

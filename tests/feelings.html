@@ -1,0 +1,23 @@
+<!doctype html><meta charset="utf-8"><title>Small reactions, frame by frame</title><style>body{margin:0;background:#bfe6ea}canvas{display:block}</style>
+<script type="importmap">{ "imports": { "three": "../vendor/three.module.js" } }</script>
+<script type="module">
+// Rows: dropped the ball, had it stolen (looking at the thief on their left), and the three celebrations after a winning spike. ?look=n picks the person.
+import * as THREE from 'three';
+import { Character, STILL } from '../src/render/character.js';
+import { LOOKS, TEAMS } from '../src/looks.js';
+const q = new URLSearchParams(location.search), r = new THREE.WebGLRenderer({ antialias: true }); r.setSize(1600, 1000); r.setScissorTest(true); document.body.append(r.domElement);
+const s = new THREE.Scene(); s.background = new THREE.Color('#bfe0e4'); s.add(new THREE.HemisphereLight('#e6f6ff', '#f2c98d', 1.55)); const d = new THREE.DirectionalLight('#fff0d2', 2.3); d.position.set(3, 8, 7); s.add(d);
+s.add(new THREE.Mesh(new THREE.PlaneGeometry(9, 9).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#fbdc9c' })));
+const N = 10, cam = new THREE.PerspectiveCamera(24, 160 / 200, 0.1, 50); cam.position.set(1.9, 1.5, 6.2); cam.lookAt(0, 1.1, 0);
+['drop', 'angry', 'star0', 'star1', 'star2'].forEach((name, row) => {
+  const c = new Character(LOOKS[+q.get('look') || 8], TEAMS[0]); c.phase = 0; s.add(c.root); let n = 0;
+  for (let i = -40; n < N; i++) {
+    const t = i / 60, anim = t < 0 ? 'idle' : name.replace(/\d/, '');
+    c.pose({ ...STILL, calm: 0, ready: t < 0 ? 0.7 : 0, anim, animT: t < 0 ? 9 : t, star: +name.slice(-1) || 0, glare: 1.0 }, 1 / 60, i / 60);
+    if (t < 0.06 + n * 0.135) continue;
+    r.setViewport(n * 160, 800 - row * 200, 160, 200); r.setScissor(n * 160, 800 - row * 200, 160, 200); r.render(s, cam); n++;
+  }
+  s.remove(c.root);
+});
+window.done = true;
+</script>

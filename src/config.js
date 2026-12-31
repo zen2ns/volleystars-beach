@@ -38,12 +38,32 @@ export const CONFIG = {
     reachGround: 1.25,    // how far away you can pass or set from
     reachAir: 1.15,       // hand to ball distance for a spike
     hand: 1.95,           // height of the raised hands above the feet
-    swingWindow: 0.42,    // a press this early still counts
+    swingWindow: 0.46,    // a press this early still counts
     perfect: 0.8,         // timing quality that counts as PERFECT
-    assist: 2.6,          // m/s of gentle pull towards the ball while swinging
+    assist: 3.2,          // m/s of gentle pull towards the ball while swinging
+    receiveReach: 1.42,   // the same for you on the first touch, which is a bit more forgiving
+    easyReach: 0.6,       // balls this close need no run: computer players rarely drop them
+    closeBall: 0.9,       // a hard ball passing this close to a computer player is played as it arrives
+    softBall: 11,         // spikes slower than this (m/s) are soft
+    closeSoft: 1.5,       // soft spikes count as close from this far away
+    softMiss: 0.15,       // and are dropped this much less often
+    softSlip: 0.035,      // but nobody is perfect: even the easiest one is dropped this often
+    openSand: 1.3,        // extra chance of dropping a spike they had to run flat out for
     diveSpeed: 7.5,
     diveTime: 0.34,
     diveRecover: 0.5,
+    diveReach: 1.05,      // how far from the hands a diver still gets the ball
+    diveRange: 2.5,       // computer players dive for balls up to this far outside their normal reach
+    diveRush: 0.72,       // they also dive when the run takes more than this share of the time there is
+    diveTry: 0.7,         // how often they go for one
+    diveTouch: 0.52,      // how clean a dig from a dive is
+    diveMiss: 1.35,       // chance of not holding on to a hard ball in a dive, compared with a normal dig
+    body: 0.42,           // a dropped ball this close to somebody's middle hits them
+    daze: 1.2,            // and leaves them seeing stars, unable to move or play, for this long
+    feel: { drop: 1, angry: 1.3, star: 1.4 },   // how long a small reaction lasts: dropping a ball, having one stolen, winning the point with a spike
+    touchGap: 0.25,       // shortest time between two touches by the same team
+    blockGap: 0.4,        // a blocker may play the ball again, but only back on the sand and this long after the block
+    surprise: 0.12,       // extra time teammates need to react to a ball that comes off somebody's body
     blockHalfWidth: 0.6,
     hold: { bump: 0.05, dive: 0.04, set: 0.075, spike: 0.035 },   // how long the ball presses against the hands or arms
     fiveGap: 0.8,         // how far apart two people stand for a high five
@@ -67,7 +87,29 @@ export const CONFIG = {
   },
 
   shot: {
-    passApex: 4.7, setApex: 4.7, overApex: 4.3,
+    passApex: 4.7, setApex: 4.7, overApex: 4.3,           // how high a clean pass or set goes
+    // A poor one comes out too low (less time to get there) or too high (a longer wait): metres under or over, for the worst touch
+    loft: { pass: [0.9, 1.1], set: [0.75, 0.9], clean: 0.92, worst: 0.42, wobble: 0.12 },
+    // How messy a first touch comes off, 0 (clean) to 1 (all over the place). It adds up from how hard the ball was, how far they
+    // ran, diving, and luck; perception and (for you) timing take some of it away. Below `calm` nobody notices.
+    mess: {
+      from: 7.6, to: 12.5,       // ball speed (m/s) where a spike starts to be hard to control, and where it is as hard as it gets
+      serve: 0.45, block: 0.7, // serves and balls off a block count this much of that
+      heat: 1.2, run: 0.4, dive: 0.25, poor: 0.5, luck: 0.2,   // the most each adds (poor: a badly timed touch)
+      perception: 0.35, timing: 0.4,    // share of the heat a stat of 10, or perfect timing, takes away
+      calm: 0.18,
+      stay: 0.8,              // the worst ones stay back with the passer instead of reaching the net, by this share
+      stray: 5,               // and land up to about this far (metres) from where they should
+      low: 2.4,               // and come out up to this much lower, so there is less time to get there
+      shock: 0.35,            // extra time (seconds) teammates need to read the worst ones
+      over: 0.22,             // chance that the very worst go over the net by accident
+    },
+    // When a second touch is too late to be a set, it only keeps the ball alive, and the third has to send it over.
+    scramble: { bump: 0.42, low: 0.65, run: 0.6, dive: 0.7, far: 0.13, control: 0.25, luck: 0.17, limit: 0.55, over: 0.12, stray: 1.3,
+      loose: 0.05, rushed: 0.3 },     // a set from far back (per metre) or on the run is less accurate,
+    // A clean pass and a clean set make the spike after them harder. Each counts from `from` (nothing) to `full` touch quality.
+    // power: the most they add together; pass, set: the share each earns alone; the rest only comes from both being good.
+    combo: { power: 0.25, from: 0.5, full: 0.92, pass: 0.25, set: 0.3 },
     spikeY: 2.95,         // ball height the AI spikes at
     serveY: 2.2,
     setY: 2.05,           // ball height for an overhead set
@@ -87,9 +129,9 @@ export const CONFIG = {
   // spike: m/s · options: targets considered · whiff: misses on fast balls · netErr: spikes into net
   // block: chance to go up · serveErr: metres · servePower 0..1 · judge: metres misjudging out balls
   skill: {
-    easy:   { speed: 4.0, react: 0.36, q: 0.62, aimErr: 0.9,  spike: 9.5,  options: 1, whiff: 1.35, netErr: 0.13, block: 0.35, serveErr: 1.3, servePower: 0.2,  judge: 0.8 },
-    medium: { speed: 4.7, react: 0.26, q: 0.76, aimErr: 0.7,  spike: 12,   options: 3, whiff: 0.92, netErr: 0.1,  block: 0.65, serveErr: 1.1, servePower: 0.5,  judge: 0.4 },
-    hard:   { speed: 5.4, react: 0.18, q: 0.87, aimErr: 0.5,  spike: 14.5, options: 7, whiff: 0.74, netErr: 0.07, block: 0.9,  serveErr: 0.85, servePower: 0.8,  judge: 0.15 },
+    easy:   { speed: 4.0, react: 0.36, q: 0.62, aimErr: 0.9,  spike: 9.5,  options: 1, whiff: 0.95, netErr: 0.13, block: 0.35, serveErr: 1.3, servePower: 0.2,  judge: 0.8 },
+    medium: { speed: 4.7, react: 0.26, q: 0.76, aimErr: 0.7,  spike: 12,   options: 3, whiff: 0.64, netErr: 0.1,  block: 0.65, serveErr: 1.1, servePower: 0.5,  judge: 0.4 },
+    hard:   { speed: 5.4, react: 0.18, q: 0.87, aimErr: 0.5,  spike: 14.5, options: 7, whiff: 0.52, netErr: 0.07, block: 0.9,  serveErr: 0.85, servePower: 0.8,  judge: 0.15 },
   },
   // How much a stat of 10 changes things compared with an average 5 (a stat of 1 does about as much the other way).
   stats: {
@@ -97,9 +139,13 @@ export const CONFIG = {
     power: 0.28,          // spike and serve speed
     touch: 0.12,          // clean sets (control)
     digTouch: 0.05,       // clean digs (perception)
+    dive: 0.24,           // dive speed and reach (perception)
+    diveRange: 0.45,      // how far away a ball they will dive for (perception)
+    diveTouch: 0.24,      // clean digs from a dive (perception)
+    diveHold: 0.75,       // holding on to a hard ball in a dive (perception)
     aim: 0.5,             // accuracy of spikes, sets and serves
     react: 0.2,           // time before moving
-    dig: 0.12,            // hard balls missed
+    dig: 0.4,             // hard balls missed
     block: 0.32,          // a block holding, or being spiked through, by strength against strength
   },
   // Your AI teammates' skill at each difficulty.

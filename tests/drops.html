@@ -1,0 +1,25 @@
+<!doctype html><meta charset="utf-8"><title>Drops test</title><style>body{font:14px/1.6 monospace;padding:20px;white-space:pre-wrap}</style><body>running...
+<script type="module">
+// Spikes that come close to a defender: how often are they kept up, by how close the ball passes, how hard it is hit and perception?
+// close = nearest the ball's path comes to where a defender stood when it was hit, below head height. ?n= matches each. Result: window.result.
+// bonks = balls that bounced off somebody, saved = kept up by a teammate afterwards; through = dropped balls that flew through a body instead (should be 0).
+const n = +new URLSearchParams(location.search).get('n') || 20, jobs = [];
+for (const [size, diff] of [[2, 'medium'], [3, 'medium'], [3, 'hard'], [6, 'medium']]) for (const per of [2, 5, 8]) jobs.push({ size, diff, per });
+const code = `import { Match } from '${new URL('../src/sim/match.js', location.href)}'; import { botInput } from '${new URL('../src/sim/bot.js', location.href)}';
+const rate = (o) => o && o.n ? String(Math.round(100 * o.up / o.n)).padStart(3) + '% of ' + String(o.n).padEnd(4) : '   -       ';
+onmessage = (e) => { const { id, size, diff, per, n } = e.data, tab = {}, why = {}; let bonks = 0, youBonks = 0, through = 0, points = 0, saved = 0, live = false;
+  for (let s = 0; s < n; s++) { const m = new Match({ size, difficulty: diff, seed: 40 + s, human: true, cards: Array.from({ length: size * 2 }, (_, i) => i < size ? [5, 5, 5, 5] : [5, 5, 5, per]) }), st = {}; let o = null, g = 0, inside = false;
+    while (m.phase !== 'over' && g++ < 2e5) { m.step(botInput(m, st));
+      const b = m.ball; if (m.phase === 'rally' && b.y < 1.7 && !b.stick && m.players.some((p) => p !== m.lastPlayer && !p.dive && p.grounded && Math.hypot(b.x - p.x, b.z - p.z) < 0.2)) inside = true;
+      if (o && m.teams[1].players.some((p) => p.anim === 'whiff' && p.animT < 0.03)) o.why = 'fumbled';
+      if (o && !o.why && m.teams[1].players.some((p) => p.dive)) o.why = 'dive missed';
+      for (const e of m.events) { const end = e.type === 'point' || (e.type === 'hit' && o);
+        if (e.type === 'hit') inside = false; if (e.type === 'bonk') { bonks++; youBonks += e.player.human; live = true; if (o) o.why = 'hit them'; } if (e.type === 'hit' && live) { saved++; live = false; } if (e.type === 'point') live = false; if (e.type === 'point') { points++; if (inside && !m.events.some((q) => q.type === 'bonk')) through++; inside = false; }
+        if (o && end) { const up = e.type === 'hit' && e.player.team.i === 1 && e.kind !== 'block'; if (up || (e.type === 'point' && e.reason === 'kill')) { const k = o.c + (o.v < 11 ? ' soft' : ' hard'), r = tab[k] ??= { n: 0, up: 0 }; r.n++; r.up += up; if (!up && o.c !== 'far ') { const w = o.why || 'not played'; why[w] = (why[w] || 0) + 1; } } o = null; }
+        if (e.type === 'hit' && e.kind === 'spike' && e.player.team.i === 0 && m.flight && !m.flight.fault) { let d = 9; for (const q of m.flight.path) if (q.z < 0 && q.y < 2.3) for (const p of m.teams[1].players) d = Math.min(d, Math.hypot(q.x - p.x, q.z - p.z)); o = { c: d < 0.7 ? 'onto' : d < 1.4 ? 'near' : 'far ', v: e.speed }; } }
+      m.events.length = 0; } }
+  postMessage({ id, line: diff + ' ' + size + 'v' + size + ' perception ' + per + ' | onto them: soft ' + rate(tab['onto soft']) + ' hard ' + rate(tab['onto hard']) + ' | near: soft ' + rate(tab['near soft']) + ' hard ' + rate(tab['near hard']) + ' | far: soft ' + rate(tab['far  soft']) + ' hard ' + rate(tab['far  hard']) + ' | points ' + points + ' bonks ' + bonks + ' (you ' + youBonks + ') saved ' + saved + ' through ' + through + ' | drops up close: ' + JSON.stringify(why) }); };`;
+const src = URL.createObjectURL(new Blob([code], { type: 'text/javascript' })), out = [], todo = jobs.map((j, id) => ({ ...j, id, n }));
+await Promise.all(Array.from({ length: Math.min(10, Math.max(1, navigator.hardwareConcurrency - 2)) }, () => new Promise((ok) => { const w = new Worker(src, { type: 'module' }); const next = () => { const j = todo.shift(); if (j) w.postMessage(j); else { w.terminate(); ok(); } }; w.onmessage = (e) => { out[e.data.id] = e.data.line; next(); }; w.onerror = (e) => { document.body.textContent = 'failed ' + e.message; }; next(); })));
+window.result = out.join('\n'); document.body.innerText = window.result;
+</script>

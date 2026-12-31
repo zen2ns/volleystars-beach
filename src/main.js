@@ -6,6 +6,7 @@ import { Match, DT } from './sim/match.js';
 import { botInput } from './sim/bot.js';
 import { World } from './render/world.js';
 import { Character, STILL, prepare, isBuilt } from './render/character.js';
+import { B } from './render/rig.js';
 import { portrait, takePortrait } from './render/portrait.js';
 import { draft } from './sim/stats.js';
 import { Post } from './render/post.js';
@@ -117,9 +118,9 @@ function handle(e) {
       else play(e.kind === 'set' || e.kind === 'tip' ? 'set' : 'bump');
       if (me && e.kind !== 'block') {
         if (e.quality >= C.player.perfect) {
-          ui.pop('Perfect!', 'small good'); play('perfect');
+          ui.pop(e.mess > 0.45 ? 'Kept it up!' : 'Perfect!', 'small good'); play('perfect');
           if (e.kind === 'spike') { slow = 0.09; rig.shake = 0.22; }
-        } else if (e.kind !== 'serve') ui.pop(e.quality > 0.5 ? 'Good' : 'Mistimed', 'small');
+        } else if (e.kind !== 'serve') ui.pop(e.quality <= 0.5 ? 'Mistimed' : e.mess > 0.45 ? 'Kept it up!' : 'Good', 'small');
       }
       break;
     }
@@ -131,6 +132,11 @@ function handle(e) {
       play('five'); fx.burst(e.x, y, e.z, ['#ffffff', '#ffd23f'], near ? 14 : 8, 2.4); if (near && !quiet) ui.pop('High five!', 'small good');
       break;
     }
+    case 'bonk':
+      if (!e.dazed) { play('bump'); break; }
+      play('bonk'); fx.burst(e.x, e.y, e.z, ['#ffffff', '#ffd23f'], 10, 2.2);
+      if (me && !quiet) { ui.pop('Bonk!', 'small'); rig.shake = 0.2; }
+      break;
     case 'land': fx.sand(e.player.x, e.player.z, 5, 0.5); break;
     case 'dive': fx.sand(e.player.x, e.player.z, 6, 0.8); play('sand', 0.6); break;
     case 'whistle': play('whistle'); break;
@@ -174,6 +180,10 @@ function draw(dt) {
     c.pose(bodyState(p, yaw, x, z), dt, time);
     if (p.human) Object.assign(view.p, { x, y, z });
   });
+  fx.dizzy(match.players.filter((p) => p.anim === 'dazed').map((p) => {
+    const c = people[p.id], t = p.animT, T = C.player.daze; c.root.updateMatrixWorld(); at.setFromMatrixPosition(c.bones[B.head].matrixWorld);
+    return { x: at.x, y: at.y + 0.33 * c.look.height, z: at.z, k: Math.min(1, t / 0.2, Math.max(0, (T - t) / 0.2)) };
+  }), time);
   if (dt > 0) dig(dt);
   hero.pose(STILL, dt, time);
   world.update(dt, time);
@@ -257,7 +267,10 @@ function bodyState(p, yaw, x, z) {
     const q = p.five.a === p ? p.five.b : p.five.a, mx = (q.x + p.x) / 2 - x, mz = (q.z + p.z) / 2 - z;
     five = { gap: Math.hypot(q.x - p.x, q.z - p.z), clap: p.five.clap, f: mx * sn + mz * cs, s: mx * cs - mz * sn, y: fiveHeight(p, q) };
   }
+  let glare = 0;
+  if (p.anim === 'angry' && p.thief) { const gx = p.thief.x - x, gz = p.thief.z - z; glare = Math.atan2(gx * cs - gz * sn, gx * sn + gz * cs); }
   return {
+    star: p.star, glare,
     speed: Math.hypot(p.vx, p.vz), vf: p.vx * sn + p.vz * cs, vs: p.vx * cs - p.vz * sn, vy: p.vy,
     grounded: p.grounded, anim: p.anim, animT: p.animT, blocking: p.blocking, air: p.air, touch: p.touchKind, touchT: p.touchT, five, holding: held && !match.pendingServe,
     ready: rally && !held ? 1 : match.phase === 'serve' && !held ? 0.75 : 0, calm: match.phase === 'ready' || match.phase === 'point' ? 1 : 0,

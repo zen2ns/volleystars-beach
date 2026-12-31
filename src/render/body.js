@@ -77,7 +77,8 @@ export function* dress(k, l) {
     d: (p, a, g, h) => smin(smin(smin(trunk(p.x, p.y, p.z), armD(a), 0.05), neck(p.x, p.y, p.z), 0.03), min(legD(g), legD(h)), 0.03) });
 
   const fade = bot.fade ? C(bot.fade) : null, hemH = bk === 'sweats' ? 0.045 : 0.018, belt = bot.belt ? C(bot.belt) : shade(bc, 0.88);
-  const camo = bot.camo && bot.camo.map((c, i) => [C(c), ({ p }) => { const x = p.x * 1.15 + i * 3.1, y = p.y + i * 1.7, z = p.z; return sin(x * 27 + 2.1 * sin(y * 17 + z * 9)) + sin(y * 23 + 1.9 * sin(z * 21 + x * 11)) + sin(z * 25 + 2 * sin(x * 13 - y * 15)) - 0.55 - i * 0.12; }]);
+  const blotch = (list) => list && list.map((c, i) => [C(c), ({ p }) => { const x = p.x * 1.15 + i * 3.1, y = p.y + i * 1.7, z = p.z; return sin(x * 27 + 2.1 * sin(y * 17 + z * 9)) + sin(y * 23 + 1.9 * sin(z * 21 + x * 11)) + sin(z * 25 + 2 * sin(x * 13 - y * 15)) - 0.55 - i * 0.12; }]);
+  const camo = blotch(bot.camo), camoTop = blotch(top.camo)?.map(([c, g]) => [c, ({ p }) => g({ p: { x: p.x * 1.7, y: p.y * 1.7, z: p.z * 1.7 } })]), onCamo = (p) => { if (camoTop) for (let i = camoTop.length - 1; i >= 0; i--) if (camoTop[i][1]({ p }) > 0) return camoTop[i][0]; return main; };
   const pants = (p, a, g, h) => smin(waist(p.x, p.y, p.z), smin(legOf(g), legOf(h), 0.02), 0.035);
   L.push({ kind: tights ? 'tight' : 'cloth', blend: !!fade, d: pants,
     ...torso((v) => low - LIP - v.ly, (v) => v.p.y - 0.932, (v) => (v.ly > 0.2 ? -1 : hypot(v.lgx - lx * 1.08, v.p.z) - legShape(legT(v.ly))[0] - 0.012)),
@@ -100,15 +101,16 @@ export function* dress(k, l) {
   };
   if (top.band) for (const [y0, y1] of top.band) stripeCuts.push(y0, y1);
   if (top.stripe) for (let y = Math.ceil(0.77 / top.stripe[1]) * top.stripe[1]; y < 1.34; y += top.stripe[1]) stripeCuts.push(y, y + top.stripe[2]);
-  const cuffY = longS ? sleeveEnd + 0.03 : sleeveEnd + 0.016, sb = top.sleeveBand;
+  const cuffY = longS ? sleeveEnd + 0.03 : sleeveEnd + 0.016, sb = top.sleeveBand, sl = top.sleeveLines;
   const shirtEdges = [(v, arm) => (arm ? sleeveEnd - (longS ? -0.003 : LIP) - v.ay : hem - LIP - v.p.y), (v) => neckline(v.p) - NECK_Y - 0.002];
   const shirtLook = {
     kind: 'cloth', on: () => true, edges: shirtEdges,
-    cuts: { y: [hem + 0.018, ...stripeCuts], a: [cuffY, ...(sb ? [sleeveEnd + 0.045, sleeveEnd + 0.085] : []), ...(top.stripe ? stripeCuts : [])], n: [NECK_Y - 0.02] },
+    cuts: { y: [hem + 0.018, ...stripeCuts], a: [cuffY, ...(sb ? [sleeveEnd + 0.045, sleeveEnd + 0.085] : []), ...(sl ? sl.slice(1).flat().map((y) => sleeveEnd + y) : []), ...(top.stripe ? stripeCuts : [])], n: [NECK_Y - 0.02], ...(camoTop ? { f: camoTop.map((c) => c[1]) } : {}) },
     color: (p, inArm, ay) => {
-      if (inArm) return ay < cuffY ? shade(main, 0.85) : sb && ay > sleeveEnd + 0.045 && ay < sleeveEnd + 0.085 ? C(sb) : (top.stripe && bandAt(ay)) || main;
+      if (sl && inArm) for (const [y0, y1] of sl.slice(1)) if (ay > sleeveEnd + y0 && ay < sleeveEnd + y1) return C(sl[0]);
+      if (inArm) return ay < cuffY ? shade(main, 0.85) : sb && ay > sleeveEnd + 0.045 && ay < sleeveEnd + 0.085 ? C(sb) : (top.stripe && bandAt(ay)) || onCamo(p);
       if (neckline(p) > NECK_Y - 0.02) return top.trim && !top.collar && !['polo', 'shirt', 'open'].includes(top.kind) ? trim : shade(main, 0.86);
-      return p.y < hem + 0.018 ? shade(main, 0.86) : bandAt(p.y) || main;
+      return p.y < hem + 0.018 ? shade(main, 0.86) : bandAt(p.y) || onCamo(p);
     },
   };
   const wear = (kind, color, shape, edges, more = {}) => L.push({ kind, color, ...torso(...edges), d: (p, a) => shape(p, a) + past(...edges.map((e) => e({ p }))), ...more });
@@ -192,7 +194,7 @@ export function* dress(k, l) {
     for (const y of (arm ? cuts.a : cuts.y) || []) part = slice(part, (v) => (arm ? v.ay : v.p.y) - y);
     if (!arm) for (const y of cuts.l || []) part = slice(part, (v) => v.ly - y);
     if (!arm) for (const z of cuts.z || []) part = slice(part, (v) => v.p.z - z);
-    if (!arm) for (const s of cuts.f || []) part = slice(part, s);
+    for (const s of cuts.f || []) part = slice(part, s);
     if (!arm) for (const y of cuts.n || []) part = slice(part, (v) => neckline(v.p) - y);
     for (const s of part) {
       const o = middle(s), soft = look.blend && !(look.plain && look.plain(o.p, o.ly));
@@ -256,6 +258,13 @@ export function* dress(k, l) {
     for (const ch of text) { (FONT[ch] || []).forEach((r, j) => { for (const m of r.matchAll(/#+/g)) patch(x + m.index * s, y - (j + 1) * s, x + (m.index + m[0].length) * s, y - j * s, top.printColor || '#26262a'); }); x += 4 * s; }
   }
   if (top.lines) for (const [x0, y0, x1, y1] of top.lines) patch(x0, y0, x1, y1, top.printColor || '#26262a');
+  // jagged slivers, pointed at both ends: [x, y, x, y, width]
+  if (top.shards) for (const back of [false, true]) for (const [x0, y0, x1, y1, w] of top.shards) {
+    const n = max(3, Math.round(hypot(x1 - x0, y1 - y0) / 0.018)), pts = [], tris = [];
+    for (let i = 0; i <= n; i++) { const t = i / n, r = w * 0.5 * min(1, t / 0.3, (1 - t) / 0.55), x = mix(x0, x1, t) + (i % 2 ? 0.0015 : -0.0015), y = mix(y0, y1, t); pts.push([x - r, y], [x + r, y]); }
+    for (let i = 0; i < n; i++) { const a = i * 2; tris.push([a, a + 2, a + 1], [a + 1, a + 2, a + 3]); }
+    flat('cloth', pts, tris, top.printColor || '#e9e6de', back);
+  }
   if (jacket && top.collar) for (let y = 1.26; y > 0.85; y -= 0.1) button(mix(0.098, 0.07, ss(1.0, 1.38, y)) + 0.012, y, '#efe9dc');
   if (top.print === 'logo') for (const [y, words] of [[1.272, [[0.04, 0.066], [0.07, 0.098]]], [1.256, [[0.044, 0.094]]], [1.24, [[0.04, 0.058], [0.062, 0.098]]]]) for (const [x0, x1] of words) patch(x0, y - 0.0105, x1, y, top.printColor || '#26262a');
   if (top.print === 'sun') disc(0, 1.2, 0.05, top.printColor || '#e8a13c');

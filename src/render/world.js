@@ -7,7 +7,9 @@ import { makeSky, SUN, HAZE } from './sky.js';
 import { Sea } from './sea.js';
 import { sandNormal, rippleNormal, noiseTexture } from './textures.js';
 import { SandMarks, marks, AREA } from './sand.js';
-import { rock, hill, palm, grass, umbrella, sail } from './scenery.js';
+import { palm, grass } from './scenery.js';
+import * as T from './props.js';
+import { makeLand } from './land.js';
 import { Character, STILL } from './character.js';
 import { LOOKS } from '../looks.js';
 
@@ -97,88 +99,55 @@ export class World {
   }
 
   props() {
-    const p = new Parts(), cloth = new Parts(), leaf = new Parts(), wood = ['#c9b79c', '#bda98c', '#d2c2a8', '#b5a286'];
+    const p = new Parts(), back = new Parts(), cloth = new Parts(), leaf = new Parts(), H = sandHeight, on = (z) => (Math.abs(z) > 20 ? back : p);      // back: too far away to need shadows
+    const at = (x, z, turn = 0, size = 1, sink = 0) => T.place(on(z), [x, H(x, z) - sink, z], turn, size);
     let seed = 7; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    for (const [x, z, h, b, s = 1] of [[-13, -14, 6.4, 0.4], [-16.5, -8, 7.6, 0.25, 1.15], [-12.5, 15.5, 6.6, -0.3], [-18, 5, 7.4, 0.45, 1.1], [-20, -20, 8, 0.2, 1.2], [-9, -27, 6.8, 0.35], [4, -34, 7.4, 0.3, 1.1], [-3, -31, 6, -0.3], [-24, 14, 7.6, 0.3, 1.2], [-15, 26, 7, 0.4, 1.1], [3, 34, 7, -0.3]]) palm(p, leaf, x, sandHeight(x, z) - 0.2, z, h, b, s);
-    for (let i = 0; i < 230; i++) { const x = -11.5 - r() * 20, z = -40 + r() * 80; if (Math.abs(x + 13.5) < 2.4 && Math.abs(z + 2) < 2.6) continue; grass(leaf, x, sandHeight(x, z) - 0.03, z, 0.7 + r() * 0.8, i); }
-    for (let i = 0; i < 26; i++) { const x = -11 + r() * 15, z = -27 - r() * 5; grass(leaf, x, sandHeight(x, z) - 0.03, z, 0.6 + r() * 0.5, i); }
+    for (const [x, z, h, b, s = 1] of [[-13, -14, 6.4, 0.4], [-16.5, -8, 7.6, 0.25, 1.15], [-12.5, 15.5, 6.6, -0.3], [-18, 5, 7.4, 0.45, 1.1], [-20, -20, 8, 0.2, 1.2], [-9, -27, 6.8, 0.35], [4, -34, 7.4, 0.3, 1.1], [-3, -31, 6, -0.3], [-24, 14, 7.6, 0.3, 1.2], [-15, 26, 7, 0.4, 1.1], [3, 34, 7, -0.3]]) palm(on(z), leaf, x, H(x, z) - 0.2, z, h, b, s);
+    // grass keeps clear of the tower, the boardwalk, the huts and the bar
+    const taken = (x, z) => (Math.abs(x + 13) < 3.4 && Math.abs(z + 2) < 2.4) || (x < -11 && Math.abs(z - 1.9) < 1.1) || (x > -24 && x < -8 && Math.abs(z + 32.6) < 2.8) || (Math.abs(x - 0.4) < 3 && Math.abs(z + 28.3) < 2.8);
+    for (let i = 0; i < 260; i++) { const x = -11.5 - r() * 20, z = -40 + r() * 80, s = 0.7 + r() * 0.8; if (!taken(x, z)) grass(leaf, x, H(x, z) - 0.03, z, s, i); }
+    for (let i = 0; i < 26; i++) { const x = -11 + r() * 15, z = -27 - r() * 5, s = 0.6 + r() * 0.5; if (!taken(x, z)) grass(leaf, x, H(x, z) - 0.03, z, s, i); }
 
-    const towel = (x, z, a, c1, c2) => {
-      for (let i = 0; i < 9; i++) { const k = i - 4, tx = x + Math.sin(a) * k * 0.21, tz = z + Math.cos(a) * k * 0.21; p.add(new THREE.BoxGeometry(0.95, 0.022, 0.212, 6, 1, 1), i % 4 === 1 ? c1 : c2, [tx, sandHeight(tx, tz) + 0.03 + Math.sin(k * 1.7) * 0.007, tz], 1, [0, a, Math.sin(k * 2.3) * 0.012]); }
-    };
-    const shade = (x, z, c1, c2, lean = 0.18) => umbrella(p, cloth, x, sandHeight(x, z), z, c1, c2, lean);
-    shade(-9.7, -5.5, '#e0a92e', '#f1ebdc'); towel(-8.6, -6.1, 1.3, '#c96a86', '#efe7da');
-    shade(-9.9, 4.4, '#1f8f86', '#f1ebdc', 0.12); towel(-8.9, 5.6, 1.7, '#d9a93c', '#efe7da');
-    shade(9.6, -12, '#c4566f', '#f1ebdc', -0.15); towel(8.6, -12.6, 0.4, '#2b8f88', '#efe7da');
-    shade(9.8, 12.5, '#e0a92e', '#d1693a', -0.12);
-    shade(-5, -22, '#3f86b5', '#f1ebdc'); shade(3.6, -23, '#e0a92e', '#f1ebdc', -0.1);
-    // things people bring
-    const bag = (x, z, c) => { const y = sandHeight(x, z); p.ball(c, [x, y + 0.17, z], [0.26, 0.2, 0.15]); p.add(new THREE.TorusGeometry(0.13, 0.013, 5, 12, Math.PI), '#6b4a34', [x, y + 0.3, z]); };
-    bag(-9.4, -6.9, '#4b6d8f'); bag(-9.7, 6.4, '#a4553f');
-    p.add(new THREE.BoxGeometry(0.62, 0.34, 0.4), '#2f6f9e', [-10.3, sandHeight(-10.3, -4.2) + 0.17, -4.2], 1, [0, 0.4, 0]); p.add(new THREE.BoxGeometry(0.66, 0.08, 0.44), '#ece7dc', [-10.3, sandHeight(-10.3, -4.2) + 0.38, -4.2], 1, [0, 0.4, 0]);
+    // where people have settled down
+    const cream = '#f1ebdc', shade = (x, z, c1, c2, lean = 0.18, turn = 0) => T.umbrella(on(z), cloth, [x, H(x, z) - 0.02, z], c1, c2, lean, turn);
+    shade(-9.7, -5.5, '#e0a92e', cream); T.towel(cloth, H, -8.6, -6.1, 1.3, ['#c96a86', cream, '#e7a3b4']);
+    shade(-9.9, 4.4, '#1f8f86', cream, 0.12); T.towel(cloth, H, -8.9, 5.6, 1.7, ['#d9a93c', cream, '#c9603a']);
+    shade(9.6, -12, '#c4566f', cream, -0.15); T.towel(cloth, H, 8.6, -12.6, 0.4, ['#2b8f88', cream, '#83c4ba']);
+    shade(9.8, 12.5, '#d1693a', cream, -0.12); shade(-5.6, -22, '#3f86b5', cream); shade(5.2, -22.6, '#e0a92e', cream, -0.1);
+    const lounge = (x, z, turn, c) => T.lounger(on(z), cloth, [x, H(x, z), z], turn, c);
+    lounge(9.2, 11.2, 1.45, '#e58a4e'); lounge(9.3, 13.6, 1.62, '#e58a4e'); T.sideTable(at(10.2, 12.4));
+    lounge(-6.6, -21.4, 0.25, '#4f93bd'); lounge(-4.4, -21.3, -0.1, '#4f93bd'); lounge(4.4, -21.8, 0.1, '#e2b13f'); lounge(6.4, -21.9, -0.2, '#e2b13f');
+    T.bag(at(-9.4, -6.9, 0.7), '#4b7da5', cream); T.bag(at(-9.7, 6.5, 1.9), '#c25f45', cream); T.bag(at(8.2, -11.1, -0.6), '#2b8f88', '#f2c230');
+    T.cooler(at(-10.4, -4.3, 1.9), '#2f77aa'); T.cooler(at(10.4, 11.4, -1.2), '#d2452f'); T.beachBall(at(-8.7, 7.5), 0.24); T.flipflops(at(-7.6, -7.3, 1), '#e8505b'); T.flipflops(at(8.3, 11.9, -0.8), '#2f8fc0');
 
-    // lifeguard hut, board by board
-    const hx = -13.5, hz = -2, hy = sandHeight(hx, hz);
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) p.add(new THREE.CylinderGeometry(0.07, 0.085, 2.1, 7), '#8f775c', [hx + sx * 1.05, hy + 0.65, hz + sz * 1.05]);
-    for (const s of [-1, 1]) for (const d of [-1, 1]) p.add(new THREE.BoxGeometry(0.05, 0.09, 2.5), '#8f775c', [hx + s * 1.05, hy + 0.85, hz], 1, [d * 0.55, 0, 0]);
-    for (let i = 0; i < 11; i++) p.add(new THREE.BoxGeometry(0.24, 0.07, 2.9), wood[i % 4], [hx - 1.25 + i * 0.25, hy + 1.65, hz]);
-    for (let i = 0; i < 9; i++) p.add(new THREE.BoxGeometry(2.05, 0.155, 2.05), i < 2 ? '#c9572f' : ['#ebe5d8', '#e2dbcb'][i % 2], [hx, hy + 1.78 + i * 0.163, hz], [1 + (i % 2) * 0.006, 1, 1 + (i % 2) * 0.006]);
-    p.add(new THREE.BoxGeometry(0.08, 0.74, 1.27), '#f3eee3', [hx + 1.03, hy + 2.6, hz]); p.add(new THREE.BoxGeometry(0.1, 0.6, 1.13), '#2b4a58', [hx + 1.035, hy + 2.6, hz]); p.add(new THREE.BoxGeometry(0.12, 0.6, 0.05), '#f3eee3', [hx + 1.035, hy + 2.6, hz]);
-    for (let i = 0; i < 5; i++) p.add(new THREE.CylinderGeometry(1.75 - i * 0.36, 2.05 - i * 0.36, 0.17, 4), i % 2 ? '#a9472a' : '#b9502f', [hx, hy + 3.3 + i * 0.165, hz], 1, [0, Math.PI / 4, 0]);
-    for (const s of [-1, 1]) { p.add(new THREE.BoxGeometry(0.05, 0.05, 2.8), '#8f775c', [hx + 1.35, hy + 2.3, hz + s * 0.0]); p.add(new THREE.BoxGeometry(0.05, 0.75, 0.05), '#8f775c', [hx + 1.35, hy + 1.95, hz + s * 1.35]); }
-    for (let i = 0; i < 6; i++) p.add(new THREE.BoxGeometry(0.75, 0.05, 0.2), wood[i % 4], [hx + 1.45 + i * 0.24, hy + 1.45 - i * 0.3, hz], 1, [0, Math.PI / 2, 0]);
-    for (const s of [-1, 1]) p.add(new THREE.BoxGeometry(2.1, 0.09, 0.05), '#8f775c', [hx + 2.05, hy + 0.7, hz + s * 0.4], 1, [0, 0, -0.9]);
-    p.add(new THREE.TorusGeometry(0.27, 0.075, 8, 18), (q, n) => new THREE.Color(Math.floor((Math.atan2(q.y - hy - 2.35, q.z - hz + 1.02) / Math.PI + 1) * 4) % 2 ? '#c9452f' : '#f3eee3'), [hx + 1.4, hy + 2.0, hz - 1.0], 1, [0, Math.PI / 2, 0]);
+    T.tower(at(-13.4, -2, 0, 1, 0.05)); T.boardwalk(p, H, -27, -11.2, 1.9, 1.35);
+    ['#dda636', '#2b8f88', '#cc6a83', '#4d8fb8', '#d2703c'].forEach((c, i) => T.hut(at(-22 + i * 3.1, -33 - (i % 2) * 0.7, 0.05 * Math.sin(i * 2.3)), c, i));
+    T.bar(at(0.4, -28.5, 0.06));
+    T.ropeFence(p, H, [[-12.3, 8.2], [-12.7, 10.6], [-12.9, 13], [-13.2, 17.6], [-13, 20.2], [-12.6, 22.8]]); T.ropeFence(p, H, [[-12.2, -8.6], [-12.4, -11], [-12.8, -16.4], [-12.4, -18.9], [-11.9, -21.4], [-11.7, -23.9]]);
 
-    // beach huts behind the far court
-    ['#d9a93c', '#2b8f88', '#c4667f', '#4d8fb8', '#cf6f3c'].forEach((c, i) => {
-      const x = -22 + i * 3.1, z = -33 - (i % 2) * 0.8, y = sandHeight(x, z), k = new THREE.Color(c).lerp(new THREE.Color('#cdbfa8'), 0.18);
-      for (let s = 0; s < 11; s++) p.add(new THREE.BoxGeometry(0.2, 2.3, 2.2), s % 2 ? k : '#e9e2d4', [x - 1.0 + s * 0.2, y + 1.1, z], [1, 1, 1 + (s % 2) * 0.01]);
-      p.add(new THREE.BoxGeometry(0.86, 1.62, 0.1), '#f3eee3', [x, y + 0.75, z + 1.1]); p.add(new THREE.BoxGeometry(0.74, 1.5, 0.12), k.clone().multiplyScalar(0.7), [x, y + 0.75, z + 1.11]);
-      for (const s of [-1, 1]) p.add(new THREE.BoxGeometry(1.6, 0.1, 2.6), '#7d6a58', [x + s * 0.62, y + 2.72, z], 1, [0, 0, -s * 0.7]);
-      p.add(new THREE.CylinderGeometry(1.24, 1.24, 2.1, 3), '#e9e2d4', [x, y + 2.42, z], [1, 1, 0.68], [-Math.PI / 2, 0, 0]);
-    });
+    // by the water
+    T.castle(at(8.9, 4.5, -0.9)); T.bucket(at(8.0, 5.5, 0.5), '#d8476a', '#f2c230');
+    { const o = at(-10.9, 9.9, 0.55), up = [['#1f8f86', cream, 2.25, 0.27], ['#e8b23a', '#d2452f', 2.5, 0.28], [cream, '#3f86b5', 2.1, 0.26]]; T.boardRack(o); up.forEach(([c, s, l, w], i) => T.surfboard(o, l, w, c, s, [0.36, 0.02, -0.64 + i * 0.64], [0, 0, 0.27])); }
+    T.rowboat(T.place(p, [11.1, H(11.1, 20.5) + 0.12, 20.5], -0.9, 1.15), '#3a8fb0');
+    for (const [x, z, q] of [[11.3, -30, 1.7], [9.2, -28.6, 1.05], [12.6, -27.4, 0.8], [14.6, -31, 1.4], [16.8, -29, 1.0], [13.2, -33, 1.9], [11, 33, 1.5], [9, 31.5, 1], [13, 31, 0.9], [-12, 11.5, 0.42], [-11.5, -10.4, 0.36], [11.2, 7.9, 0.2], [10.9, -7.2, 0.26], [11.6, 1.2, 0.15]]) T.rock(at(x, z), q, x + z, [0, q * 0.3, 0]);
+    for (let i = 0; i < 60; i++) { const x = 10.2 + r() * 2.6, z = -26 + r() * 52, q = 0.02 + r() * 0.035; p.add(PEBBLE, ['#cbb9a0', '#8d8378', '#e7d9c6', '#a08a78'][i % 4], [x, H(x, z) + q * 0.3, z], [q * 1.4, q * 0.6, q], [0, r() * 6, 0]); }
+    T.driftwood(at(10.6, 16, 1.2));
+    this.scene.add(p.build({ receive: true }), back.build({ cast: false }));
+    this.scene.add(cloth.build({ material: matte({ vertexColors: true, thin: 0.75, side: THREE.DoubleSide, roughness: 0.9 }), receive: true }));
+    this.scene.add(leaf.build({ material: matte({ vertexColors: true, thin: 0.8, sway: 0.13, side: THREE.DoubleSide, roughness: 0.55 }) }));
 
-    // sandcastle, bucket, surfboards, rocks, driftwood
-    const sc = [8.9, 4.5], sy = sandHeight(...sc), wetSand = '#b98f5c';
-    p.add(new THREE.CylinderGeometry(0.62, 0.82, 0.4, 14), wetSand, [sc[0], sy + 0.18, sc[1]]);
-    for (const [a, b, h] of [[0.4, 0.3, 0.6], [-0.4, 0.3, 0.5], [0.05, -0.4, 0.75], [0, 0, 0.95]]) { p.add(new THREE.CylinderGeometry(0.16, 0.2, h, 10), '#c49b67', [sc[0] + a, sy + 0.3 + h / 2, sc[1] + b]); p.add(new THREE.ConeGeometry(0.2, 0.26, 10), wetSand, [sc[0] + a, sy + 0.42 + h, sc[1] + b]); }
-    p.add(new THREE.CylinderGeometry(0.2, 0.15, 0.34, 14, 1, true), '#c7415f', [sc[0] - 0.9, sy + 0.17, sc[1] + 0.8]); p.add(new THREE.CylinderGeometry(0.185, 0.185, 0.02, 12), wetSand, [sc[0] - 0.9, sy + 0.28, sc[1] + 0.8]);
-    for (const [x, z, c, s] of [[-10.6, 9.5, '#1f8f86', '#f1ebdc'], [-11.2, 9.8, '#e0a92e', '#c9452f'], [-11.8, 10, '#e9e2d4', '#3f86b5']]) { const y = sandHeight(x, z); p.ball(c, [x, y + 1.05, z], [0.29, 1.35, 0.045], [-0.12, 0.7, 0.05]); p.ball(s, [x + 0.02, y + 1.05, z + 0.02], [0.055, 1.27, 0.045], [-0.12, 0.7, 0.05]); }
-    for (const [x, z, q] of [[11.3, -30, 1.7], [9.2, -28.6, 1.1], [12.6, -27.6, 0.8], [14.6, -31, 1.4], [16.8, -29, 1.0], [11, 33, 1.5], [9, 31.5, 1], [-12, 11.5, 0.45], [-11.3, -10.5, 0.35], [11.2, 7.6, 0.22], [10.9, -7.2, 0.28], [11.6, 1.2, 0.16]]) rock(p, x, sandHeight(x, z) + q * 0.2, z, q, x + z);
-    for (let i = 0; i < 60; i++) { const x = 10.2 + r() * 2.6, z = -26 + r() * 52, q = 0.02 + r() * 0.035; p.add(PEBBLE, ['#cbb9a0', '#8d8378', '#e7d9c6', '#a08a78'][i % 4], [x, sandHeight(x, z) + q * 0.3, z], [q * 1.4, q * 0.6, q], [0, r() * 6, 0]); }
-    p.add(new THREE.CylinderGeometry(0.07, 0.13, 2.4, 7), '#a89880', [10.6, sandHeight(10.6, 16) + 0.08, 16], 1, [Math.PI / 2, 0, 0.5]);
-    const solid = p.build({ receive: true }); this.scene.add(solid);
-    this.scene.add(cloth.build({ material: matte({ vertexColors: true, thin: 0.75, side: THREE.DoubleSide, roughness: 0.9 }), receive: false }));
-    const green = leaf.build({ material: matte({ vertexColors: true, thin: 0.8, sway: 0.13, side: THREE.DoubleSide, roughness: 0.55 }) }); this.scene.add(green);
-
-    // headlands and islands
-    const far = new Parts();
-    for (const [x, z, a, b, c, q] of [[95, -125, 34, 11, 16, 3], [128, -98, 22, 7, 12, 8], [150, 60, 28, 9, 15, 5], [60, -165, 40, 8, 14, 11]]) hill(far, x, -1, z, a, b, c, q);
-    for (const [x, z, a, b, c, q] of [[-62, -115, 46, 17, 26, 2], [-15, -135, 40, 11, 20, 9], [-100, -60, 38, 19, 24, 4], [-95, 50, 40, 18, 24, 6]]) hill(far, x, -1.5, z, a, b, c, q, false);
-    const isles = far.build({ cast: false, material: matte({ vertexColors: true, facet: 0.5, roughness: 0.95 }) }); isles.layers.enable(1); this.scene.add(isles);
+    this.scene.add(makeLand());
 
     this.boats = [];
-    const sailMat = matte({ vertexColors: true, thin: 0.6, side: THREE.DoubleSide, roughness: 0.85 });
-    for (const [x, z, c, s] of [[42, -46, '#c9452f', 1.5], [70, 6, '#e0a92e', 1.8], [38, 34, '#ece6da', 1.3], [58, -82, '#3f86b5', 1.9]]) {
-      const b = new Parts(), cl = new Parts(), m = new THREE.Group();
-      b.ball('#ece6da', [0, 0, 0], [0.8, 0.55, 2.1]); b.ball(c, [0, 0.1, 0], [0.83, 0.3, 2.14]); b.add(new THREE.BoxGeometry(0.95, 0.06, 2.3), '#a98a63', [0, 0.42, 0]);
-      b.add(new THREE.CylinderGeometry(0.035, 0.055, 4.9, 7), '#8f775c', [0, 2.6, 0.25]); b.add(new THREE.CylinderGeometry(0.03, 0.03, 2.1, 6), '#8f775c', [0, 0.95, -0.85], 1, [Math.PI / 2, 0, 0]);
-      cl.add(sail(3.9, 2.0, 0.28), '#f0eadc', [0, 1.0, 0.2]); cl.add(sail(3.2, -1.5, 0.22), c, [0, 0.9, 0.34]);
-      m.add(b.build({ cast: false }), cl.build({ cast: false, material: sailMat }));
-      m.traverse((q) => q.layers.enable(1));
-      m.position.set(x, -0.35, z); m.scale.setScalar(s); m.rotation.y = z * 0.3;
-      this.scene.add(m); this.boats.push(m);
-    }
+    const sailMat = matte({ vertexColors: true, thin: 0.6, side: THREE.DoubleSide, roughness: 0.85 }), hullMat = matte({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.6 });
+    const float = (x, z, s, turn, b, cl) => {
+      const m = new THREE.Group(); m.add(b.build({ cast: false, material: hullMat })); if (cl) m.add(cl.build({ cast: false, material: sailMat }));
+      m.traverse((q) => q.layers.enable(1)); m.position.set(x, -0.35, z); m.scale.setScalar(s); m.rotation.y = turn; this.scene.add(m); this.boats.push(m);
+    };
+    for (const [x, z, c, s, turn] of [[42, -46, '#d2452f', 1.5, -0.7], [70, 6, '#e0a92e', 1.8, 2.2], [38, 34, '#2f8fa8', 1.3, 0.5], [94, -66, '#3f86b5', 1.9, -1.1]]) { const b = new Parts(), cl = new Parts(); T.sailboat(b, cl, c); float(x, z, s, turn, b, cl); }
+    for (const [x, z] of [[27, -24], [29, -2], [27, 20]]) { const b = new Parts(); T.buoy(T.place(b, [0, 0, 0])); float(x, z, 1.1, x + z, b); }
     this.gulls = [];
-    for (let i = 0; i < 5; i++) {
-      const g = new THREE.Group(), body = new Parts().ball('#eceae4', [0, 0, 0], [0.1, 0.09, 0.3]).ball('#eceae4', [0, 0.03, 0.27], [0.06, 0.06, 0.09]).ball('#d98a35', [0, 0.02, 0.38], [0.018, 0.018, 0.05]).build({ cast: false });
-      g.add(body);
-      for (const s of [-1, 1]) { const w = new THREE.Group(); w.add(new Parts().ball('#dfe2e4', [s * 0.42, 0, 0], [0.44, 0.018, 0.12]).ball('#3f434c', [s * 0.84, 0, -0.03], [0.14, 0.018, 0.06]).build({ cast: false })); w.userData.s = s; g.add(w); }
-      g.userData = { r: 14 + i * 6, h: 9 + i * 1.6, sp: 0.16 + i * 0.02, o: i * 1.7 };
-      g.scale.setScalar(1.5);
-      this.scene.add(g); this.gulls.push(g);
-    }
+    for (let i = 0; i < 5; i++) { const g = T.gull(); g.userData = { r: 14 + i * 6, h: 9 + i * 1.6, sp: 0.16 + i * 0.02, o: i * 1.7 }; g.scale.setScalar(1.35); this.scene.add(g); this.gulls.push(g); }
   }
 
   crowd() {

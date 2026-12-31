@@ -3,7 +3,7 @@
 //  strength    spike and serve power, blocks that hold instead of being spiked through
 //  control     accurate sets, spikes and serves, and finding the gap between defenders
 //  speed       running
-//  perception  reacting, digging spikes and blocked balls, timing blocks, judging balls that are going out
+//  perception  reacting, diving further, faster and cleaner, digging spikes and blocked balls, timing blocks, judging balls that are going out
 //
 // Timing still comes first for you: stats stretch or shrink the result of a good or bad hit.
 import { CONFIG as C } from '../config.js';

@@ -39,6 +39,7 @@ export const sfx = {
   spike(q = 0.5) { tone('triangle', 260, 60, 0.18, 0.75); noise(1300, 0.7, 0.12, 0.55 + q * 0.3); },
   five() { noise(1700, 0.8, 0.07, 0.75); noise(3200, 0.7, 0.05, 0.35, 0.004); tone('triangle', 420, 160, 0.05, 0.2); },
   block() { tone('square', 150, 70, 0.1, 0.22); noise(900, 0.8, 0.1, 0.5); },
+  bonk() { tone('sine', 620, 150, 0.16, 0.6); tone('triangle', 310, 90, 0.12, 0.3); noise(800, 1, 0.05, 0.3); },
   net() { noise(2600, 0.6, 0.22, 0.2); },
   sand(p = 1) { noise(420, 0.6, 0.2, 0.35 * p, 0, 'lowpass'); },
   jump() { noise(600, 0.6, 0.09, 0.1); },

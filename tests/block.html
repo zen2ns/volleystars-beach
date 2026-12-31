@@ -1,0 +1,30 @@
+<!doctype html><meta charset="utf-8"><title>Block test</title><style>body{font:14px/1.6 monospace;padding:20px;white-space:pre-wrap}</style><body>running...
+<script type="module">
+// You block a spike and keep clicking the whole time. Nobody may touch the ball twice in a row, except the blocker once more after landing.
+// ?soft=1 mashes the right button instead. Result: window.result.
+import { Match, emptyInput, DT } from '../src/sim/match.js';
+import { planTouch } from '../src/sim/ai.js';
+const soft = new URLSearchParams(location.search).has('soft'), seqs = {}; let blocks = 0, inAir = 0, quick = 0, doubles = 0, later = 0, sample = '';
+for (let s = 1; s <= 400; s++) {
+  const m = new Match({ size: 2 + (s % 3), seed: s }), h = m.human, foe = m.teams[1].players[0], b = m.ball;
+  m.phase = 'rally'; b.held = null; m.touches = 3; m.lastTeam = 1; m.lastPlayer = foe; m.lastKind = 'spike';
+  const x = (m.rng() - 0.5) * 3;
+  Object.assign(b, { x, y: 2.75 + m.rng() * 0.25, z: -1.3, vx: (m.rng() - 0.5) * 2, vy: 0, vz: 8 + m.rng() * 6 });
+  Object.assign(h, { x: x + (m.rng() - 0.5) * 0.4, z: 0.5, y: 0.7, vy: 2, grounded: false, air: 'block', blocking: true });
+  planTouch(m); m.events.length = 0;
+  const log = []; let last = null;
+  for (let i = 0; i < 180 && m.phase === 'rally'; i++) {
+    m.step({ ...emptyInput(), hit: !soft && i % 4 === 0, soft: soft && i % 4 === 0, hitHeld: i % 4 < 2 });
+    for (const e of m.events) if (e.type === 'hit') {
+      const o = { p: e.player, kind: e.kind, t: m.time, air: !e.player.grounded };
+      if (last && last.p === o.p) { if (last.kind !== 'block') doubles++; else { if (o.air) inAir++; if (o.t - last.t < 0.3) quick++; else later++; } }
+      if (o.kind === 'block' && o.p === h) blocks++;
+      log.push((o.p === h ? 'you' : o.p.team.i ? 'rival' : 'mate') + ' ' + o.kind + (o.air ? '(air)' : '') + '@' + (i * DT).toFixed(2)); last = o;
+    }
+    m.events.length = 0;
+  }
+  const k = log.slice(0, 3).map((q) => q.replace(/@.*/, '')).join(' > '); seqs[k] = (seqs[k] || 0) + 1; if (log.filter((q) => q.startsWith('you')).length > 2 && !sample) sample = log.join(' ');
+}
+window.result = { blocks, 'played again in the air': inAir, 'within 0.3 s': quick, 'after landing': later, 'same person twice (no block)': doubles };
+document.body.textContent = JSON.stringify(window.result, null, 1) + '\n' + sample + '\n' + Object.entries(seqs).sort((a, c) => c[1] - a[1]).slice(0, 12).map(([k, n]) => n + '  ' + k).join('\n');
+</script>

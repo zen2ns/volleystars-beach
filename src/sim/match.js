@@ -4,9 +4,9 @@
 // Axes: x is across the court (the sea is at +x), y is up, z is along it with the net at z = 0.
 // Team 0 (you) plays at z > 0 (side +1). Team 1 plays at z < 0 (side -1).
 import { CONFIG as C } from '../config.js';
-import { DT, stepBall, predict, arc, drive } from './ball.js';
+import { DT, stepBall, predict, arc, drive, hurry } from './ball.js';
 import { edges, skillFor } from './stats.js';
-import { aiTick, planTouch, coverForHuman, chooseSet, chooseShot, basePos } from './ai.js';
+import { aiTick, missChance, planTouch, coverForHuman, chooseSet, chooseShot, basePos } from './ai.js';
 
 export { DT };
 const P = C.player, S = C.shot, X = C.stats, R = C.ball.r;
@@ -48,12 +48,13 @@ export class Match {
           human: human && team.i === 0 && k === 0,
           x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0,
           yaw: team.side > 0 ? Math.PI : 0,
-          grounded: true, blocking: false, swing: null, dive: null,
+          grounded: true, blocking: false, swing: null, dive: null, fumble: false, dazed: 0, oops: 0, feeling: null, star: 0, thief: null,
           anim: 'idle', animT: 0,
           air: 'jump', touchKind: '', touchT: 9, five: null, fived: false, mated: false,
           stats: { kills: 0, aces: 0, blocks: 0, digs: 0, touches: 0 },
         };
         p.edge = edges(cards[p.id]);
+        p.reflex = p.edge.perception * (p.edge.perception < 0 ? 0.5 : 1);      // diving: high perception helps more than low perception hurts
         p.skill = skillFor(team.skill, p.edge);
         p.run = p.human ? P.speed * (1 + X.speed * p.edge.speed) : p.skill.speed;
         team.players.push(p);
@@ -61,9 +62,11 @@ export class Match {
       }
     }
     this.human = this.players.find((p) => p.human) || null;
-    this.ball = { x: 0, y: 1, z: 0, vx: 0, vy: 0, vz: 0, held: null, hot: 0, stick: 0 };
+    this.ball = { x: 0, y: 1, z: 0, vx: 0, vy: 0, vz: 0, held: null, hot: 0, stick: 0, dip: 1 };
     this.fives = []; this.wantFive = false;
     this.tight = 0;                        // how close to the net the last spike was hit: 1 = right on it
+    this.chain = { pass: 0, set: 0 };      // how clean this team's pass and set were, 0 to 1
+    this.boost = 0;                        // extra power the last spike got from them
     this.setRun = 0;                       // sets in a row: 2 = two to you, -2 = two to the others
     this.serving = this.rng() < 0.5 ? 0 : 1;
     // The team that receives first rotates before its first serve, so start it one step back:
@@ -88,6 +91,27 @@ export class Match {
 
   setAnim(p, name) { p.anim = name; p.animT = 0; }
 
+  // A small reaction that changes nothing about the game. It waits until their feet are on the sand, and any touch or jump ends it.
+  feel(p, name) { p.feeling = { name, on: false }; }
+
+  feelTick(p) {
+    const f = p.feeling;
+    if (!f) return;
+    if (!f.on) { if (p.grounded && !p.dive && !p.dazed) { f.on = true; this.setAnim(p, f.name); } }
+    else if (p.anim !== f.name) p.feeling = null;
+    else if (p.animT >= P.feel[f.name]) { p.feeling = null; this.setAnim(p, this.restAnim(p)); }
+  }
+
+  restAnim(p) { return this.phase !== 'point' ? 'idle' : p.team.i === this.serving ? 'cheer' : 'sad'; }
+
+  // Whose ball did you just take? Only a teammate who was going to get it: helping out with one they would not reach is a save.
+  robbed(p) {
+    const pl = this.plan, q = pl && pl.player;
+    if (!p.human || !q || q === p || q.team !== p.team || pl.leave || pl.handed || this.struck !== null || q.dive || q.dazed || q.fumble) return null;
+    const need = Math.max(0, hyp(pl.x - q.x, pl.z - q.z) - P.easyReach) / q.skill.speed + Math.max(0, pl.start - this.time);
+    return need <= Math.max(0, pl.t - this.time) + 0.05 ? q : null;
+  }
+
   // ---------------------------------------------------------------- phases
 
   toReady() {
@@ -96,20 +120,22 @@ export class Match {
     this.plan = null;
     this.setFor = null;                    // (setRun, who got the last few sets, carries over between points)
     this.blockers = [];
-    this.touches = 0;
+    this.touches = 0; this.shock = 0;
     this.lastTeam = null;
     this.lastPlayer = null;
     this.lastKind = null;
     this.rallyTouches = 0;
     this.server = this.serverOf(this.teams[this.serving]);
     this.ball.held = this.server;
-    this.ball.hot = 0; this.ball.stick = 0;
+    this.ball.hot = 0; this.ball.stick = 0; this.ball.dip = 1;
     this.fives = [];
     this.wantFive = false;
-    for (const p of this.players) { p.five = null; p.fived = p.mated = false; }
+    for (const p of this.players) { p.five = null; p.fived = p.mated = p.fumble = false; }
     this.meter = 0;
     this.charging = false;
-    for (const p of this.players) if (!p.dive) this.setAnim(p, 'idle');
+    for (const p of this.players) if (!p.dive && !p.dazed && !(p.feeling && p.feeling.on)) this.setAnim(p, 'idle');
+    this.dropper = null;                   // who last let the ball slip
+    this.struck = null;                    // the team whose player the ball last bounced off, until somebody plays it
     this.serveDelay = 0.7 + this.rng() * 0.7;
     this.pendingServe = null;
   }
@@ -140,11 +166,16 @@ export class Match {
     if (this.serving !== winner) { this.serving = winner; this.sideOut(team); }
     this.phase = 'point';
     this.phaseT = 0;
+    const b = this.ball, pl = this.plan, near = (p) => p && p.team !== team && hyp(b.x - p.x, b.z - p.z) < 2.2;
+    const dropped = reason === 'out' ? null : near(this.dropper) ? this.dropper : pl && !pl.leave && near(pl.player) ? pl.player : null;
+    const star = this.lastKind === 'spike' && this.lastTeam === winner ? this.lastPlayer : null;
     this.plan = null;
     for (const p of this.players) {
       p.swing = null;
-      if (!p.dive) this.setAnim(p, p.team === team ? 'cheer' : 'sad');
+      if (!p.dive && !p.dazed && !(p.feeling && p.feeling.on)) this.setAnim(p, p.team === team ? 'cheer' : 'sad');
     }
+    if (dropped && !dropped.dazed && !dropped.feeling) this.feel(dropped, 'drop');
+    if (star) { star.star = Math.floor(this.rng() * 3); this.feel(star, 'star'); }          // one of three celebrations
     this.emit('point', { team: winner, reason, player });
     const other = this.teams[1 - winner];
     if (team.score >= this.points && team.score - other.score >= C.match.winBy) this.winner = winner;
@@ -159,9 +190,17 @@ export class Match {
 
     for (const p of this.players) {
       p.animT += DT; p.touchT += DT;
+      if (p.dazed > 0) {                                 // seeing stars: a stumble, and no control for a moment
+        p.vx *= 0.9; p.vz *= 0.9; p.dazed -= DT;
+        if (p.dazed <= 0) { p.dazed = 0; this.setAnim(p, this.restAnim(p)); }
+        this.movePlayer(p);
+        continue;
+      }
+      p.oops = Math.max(0, p.oops - DT);
       if (p.human) this.humanTick(p, inp);
       else aiTick(this, p);
       this.movePlayer(p);
+      this.feelTick(p);
     }
     this.separate();
 
@@ -254,9 +293,11 @@ export class Match {
     this.tryBlock();
     if (this.phase !== 'rally') return;
     const hit = stepBall(b, this.court);
+    if (hit !== 'floor' && this.bodyHit()) return;
+    const loser = this.struck ?? this.lastTeam;           // off a body and out counts against them
     if (hit === 'net' || hit === 'tape') { b.hot = 0; this.emit(hit, { x: b.x, y: b.y }); }
     if (hit === 'under' || hit === 'wide') {
-      this.endRally(1 - this.lastTeam, 'out');
+      this.endRally(1 - loser, 'out');
     } else if (hit === 'floor') {
       const { w, l } = this.court;
       const inside = Math.abs(b.x) <= w + R * 0.7 && Math.abs(b.z) <= l + R * 0.7;
@@ -270,39 +311,96 @@ export class Match {
         else if (this.lastKind === 'block') reason = 'block';
         else if (this.lastKind === 'spike' || this.lastKind === 'tip') reason = 'kill';
         this.endRally(won, reason, won === this.lastTeam ? this.lastPlayer : null);
-      } else this.endRally(1 - this.lastTeam, 'out');
+      } else this.endRally(1 - loser, 'out');
       this.bounce();
     }
     if (hit === 'net') this.netted = true;
   }
 
+  // A ball nobody managed to play does not fly through people: it bounces off them.
+  // A spike leaves them dazed; anything softer only leaves them sad about it.
+  // It is still in play and does not count as a touch, so a teammate can save it.
+  bodyHit() {
+    const b = this.ball, f = this.flight, pl = this.plan;
+    for (const p of this.players) {
+      if (p.dive || p.dazed || !p.grounded || p.swing || p === this.lastPlayer || b.z * p.side < 0 || b.y > 1.95 || b.y < 0.3) continue;
+      const dx = b.x - p.x, dz = b.z - p.z;
+      if (hyp(dx, dz) > P.body) continue;
+      if (!p.fumble) {                                   // somebody may still play it, or it is going out anyway
+        if (!f || f.fault || Math.abs(f.x) > this.court.w || Math.abs(f.z) > this.court.l || hyp(b.vx, b.vy, b.vz) < 4) continue;
+        if (pl) {
+          if (pl.player !== p || !p.human || pl.leave || pl.kind === 'attack') continue;
+          const past = hyp(b.vx, b.vz) > 7 && dx * b.vx + dz * b.vz > 0;      // a flat, fast one is already through you
+          if (!past && (pl.t > this.time || b.y > 0.85)) continue;           // you still have time to press
+        }
+      }
+      this.bonk(p);
+      return true;
+    }
+    return false;
+  }
+
+  bonk(p) {
+    const b = this.ball, v = hyp(b.vx, b.vz) || 1, speed = hyp(b.vx, b.vy, b.vz);
+    const ux = b.vx / v, uz = b.vz / v, out = 0.9 + Math.min(1.1, speed * 0.08), aside = this.rng() * 1.6 - 0.8;
+    b.x = p.x - ux * P.body; b.z = p.side * Math.max(0.3, (p.z - uz * P.body) * p.side);      // back out in front of the body
+    b.vx = -ux * out + uz * aside; b.vz = -uz * out - ux * aside; b.vy = this.rng() * 1.1 - 0.2; b.hot = 0; b.dip = 1;
+    const spiked = this.lastKind === 'spike' && this.lastTeam !== p.team.i && this.struck === null, push = spiked ? Math.min(2.4, 0.8 + speed * 0.12) : 0.5;
+    p.fumble = false; this.struck = p.team.i;
+    p.vx = ux * push; p.vz = uz * push;
+    p.yaw = Math.atan2(-ux, -uz);
+    if (spiked) { p.dazed = P.daze; p.feeling = null; this.setAnim(p, 'dazed'); } else { p.oops = 0.6; this.feel(p, 'drop'); }      // too late to try again straight away
+    this.emit('bonk', { player: p, dazed: spiked, x: b.x, y: b.y, z: b.z, speed });
+    planTouch(this, { not: p });
+  }
+
+  // Is the ball really flying into this person, or just past them?
+  headedFor(p) {
+    const b = this.ball, v = hyp(b.vx, b.vz), dx = p.x - b.x, dz = p.z - b.z;
+    if (v < 0.5) return hyp(dx, dz) < 0.3;
+    const t = (dx * b.vx + dz * b.vz) / (v * v), y = b.y + b.vy * t - 4.5 * b.dip * t * t;
+    return t > -0.02 && y > 0.45 && Math.abs(dx * b.vz - dz * b.vx) / v < 0.3;
+  }
+
+  // They got a hand to it but it slips through: send it into their body.
+  slipThrough(p) {
+    const b = this.ball, dx = p.x - b.x, dz = p.z - b.z, d = hyp(dx, dz) || 0.01, v = Math.max(5, hyp(b.vx, b.vz)), t = Math.max(0.03, (d - 0.2) / v);
+    p.fumble = true; b.dip = 1;
+    b.vx = (dx / d) * v; b.vz = (dz / d) * v; b.vy = (clamp(b.y, 0.9, 1.6) - b.y) / t + 4.5 * t;
+    this.plan = null;
+    this.flight = predict(b, this.court);
+  }
+
   bounce() {
     const b = this.ball;
-    b.hot = 0;
+    b.hot = 0; b.dip = 1;
     b.vy = Math.abs(b.vy) * 0.42;
     b.vx *= 0.5; b.vz *= 0.5;
     if (b.vy < 0.7) { b.vy = 0; b.vx *= 0.8; b.vz *= 0.8; }
   }
 
   deadBallTick() {
-    if (stepBall(this.ball, this.court) === 'floor') this.bounce();
+    if (stepBall(this.ball, this.court) !== 'floor') return;
+    this.bounce();
   }
 
   // ---------------------------------------------------------------- touching the ball
 
   canTouch(p) {
-    if (this.phase !== 'rally') return false;
+    if (this.phase !== 'rally' || p.dazed || p.oops) return false;
     if (this.ball.z * p.side < -0.25) return false;                    // still on the other side
     if (this.lastTeam === p.team.i) {
-      if (this.lastKind === 'serve') return false;
-      if (this.lastPlayer === p && this.lastKind !== 'block') return false;   // no double touch
+      const since = this.time - this.touchedAt;
+      if (this.lastKind === 'serve' || since < P.touchGap) return false;
+      if (this.lastPlayer === p && (this.lastKind !== 'block' || !p.grounded || since < P.blockGap)) return false;   // no double touch
       if (this.touches >= 3) return false;
     }
     return true;
   }
 
-  registerTouch(p, kind, quality) {
+  registerTouch(p, kind, quality, mess = 0) {
     const incoming = this.lastTeam !== p.team.i;
+    if (kind !== 'pass' && kind !== 'set') this.chain = { pass: 0, set: 0 };
     if (incoming) this.touches = 0;
     if (kind !== 'serve' && kind !== 'block') this.touches++;
     if (incoming && kind !== 'serve' && kind !== 'block') p.stats.digs++;
@@ -310,25 +408,30 @@ export class Match {
     this.lastTeam = p.team.i;
     this.lastPlayer = p;
     this.lastKind = kind;
+    this.touchedAt = this.time;
+    this.shock = S.mess.shock * mess;      // a wild one takes everybody a moment longer to read
     this.netted = false;
+    this.struck = null; this.dropper = null;
     this.rallyTouches++;
     this.stats.touches++;
     const b = this.ball;
-    this.emit('hit', { kind, player: p, quality, speed: hyp(b.vx, b.vy, b.vz), x: b.x, y: b.y, z: b.z });
+    this.emit('hit', { kind, player: p, quality, mess, speed: hyp(b.vx, b.vy, b.vz), x: b.x, y: b.y, z: b.z });
     planTouch(this);
   }
 
   // kind: 'play' (the sensible shot for this moment) | 'over' | 'spike' | 'tip'
   // aim: where on the other court; null lets the AI choose
-  contact(p, kind, quality, aim, bySkill = null) {
-    const b = this.ball, side = p.side;
+  contact(p, kind, quality, aim, bySkill = null, how2 = {}) {
+    const b = this.ball, side = p.side, robbed = this.robbed(p);
     const speedIn = hyp(b.vx, b.vy, b.vz);
     const nth = this.lastTeam === p.team.i ? this.touches + 1 : 1;
     const q = clamp(quality, 0.03, 1);
     // digs lean on perception, everything after on control (computer players have this in their quality already)
     const err = (1 - q) * (1 + speedIn / 14) * (p.human ? 1 - X.aim * (nth === 1 ? p.edge.perception : p.edge.control) : 1);
-    let done = kind;
-    b.hot = 0;
+    let done = kind, mess = 0;
+    const grade = clamp((q - S.combo.from) / (S.combo.full - S.combo.from), 0, 1);
+    this.boost = kind === 'spike' ? this.comboPower() : 0;
+    b.hot = 0; b.dip = 1;
     b.y = Math.max(b.y, 0.35);
 
     if (kind === 'spike' || kind === 'tip') {
@@ -350,6 +453,7 @@ export class Match {
         let v = drive(b, t, hyp(t.x - b.x, b.y, t.z - b.z) / speed, clear);
         if (deep) v = drive(b, t, (t.z - b.z) / v.vz / (1 - S.deepPower * deep), clear);
         Object.assign(b, v);
+        hurry(b, 1 + this.boost);                          // after the net has had its say, so none of it is lost
         b.hot = speed > 13.5 && deep < 0.5 ? 1 : 0.4;
       }
     } else if (kind === 'over' || nth >= 3) {
@@ -358,24 +462,80 @@ export class Match {
       Object.assign(b, arc(b, { x: to.x + this.gauss() * e, y: R, z: to.z + this.gauss() * e }, S.overApex, 0.35));
       done = 'over';
     } else if (nth === 1) {
+      mess = this.messOf(p, q, speedIn, how2);
       const to = { x: side * 0.4 + this.gauss() * err * 1.7, y: 1.95, z: side * S.setterZ };
       to.z += side * Math.abs(this.gauss()) * err * 1.7 - side * err * 0.35;
-      Object.assign(b, arc(b, to, S.passApex + this.gauss() * err * 0.8));
+      this.sendMessy(b, to, side, mess, this.loft(p, 'pass', q));
       done = 'pass';
+      this.chain = { pass: grade * (1 - mess), set: 0 };
+    } else if (this.tooLate(p, q, how2)) {                 // no time for a set: just keep it up, somewhere the others can reach
+      const K = S.scramble, to = { x: b.x * 0.45 + this.gauss() * K.stray, y: 1.95, z: side * (2.6 + Math.abs(b.z) * 0.2 + Math.abs(this.gauss()) * K.stray) };
+      if (this.rng() < K.over * (1.4 - q)) to.z = -side * (1.5 + this.rng() * 4);
+      Object.assign(b, arc(b, to, this.loft(p, 'pass', q), 0.15));
+      done = 'pass'; mess = 0.5;
+      this.setFor = null; this.chain = { pass: 0, set: 0 };
     } else {
-      const { player, x, z } = chooseSet(this, p, aim);
+      const { player, x, z } = chooseSet(this, p, aim), hard = (S.scramble.loose * Math.max(0, Math.abs(b.z) - 3) + S.scramble.rushed * (how2.run || 0)) * (1 - 0.4 * p.edge.control), off = err + hard;
       this.setFor = player;
       Object.assign(b, arc(b, {
-        x: x + this.gauss() * err * 0.8, y: S.spikeY, z: z + side * Math.abs(this.gauss()) * err * 0.7,
-      }, S.setApex));
+        x: x + this.gauss() * off * 0.8, y: S.spikeY, z: z + side * Math.abs(this.gauss()) * off * 0.7,
+      }, this.loft(p, 'set', q)));
       done = 'set';
+      this.chain.set = grade * (1 - Math.min(1, hard));
     }
     const how = done === 'spike' || done === 'tip' ? 'spike' : b.y > 1.55 ? 'set' : p.dive ? 'dive' : 'bump';
     b.stick = b.stick0 = P.hold[how];
     p.touchKind = how; p.touchT = 0;
     this.setAnim(p, how);
     p.swing = null;
-    this.registerTouch(p, done, q);
+    this.registerTouch(p, done, q, mess);
+    if (robbed) { robbed.thief = p; this.feel(robbed, 'angry'); this.emit('steal', { player: p, from: robbed }); }
+  }
+
+  // How messy this first touch comes off (see shot.mess in config.js).
+  messOf(p, q, speed, { run = 0, away = 0 }) {
+    const K = S.mess, e = p.edge.perception, from = this.lastKind;
+    const heat = clamp((speed - K.from) / (K.to - K.from), 0, 1) * (from === 'serve' ? K.serve : from === 'block' ? K.block : 1);
+    const calm = 1 - K.perception * e - (p.human ? K.timing * q : 0);
+    const raw = K.heat * heat * calm + K.run * run * away + (p.dive ? K.dive : 0) + (p.human ? K.poor * clamp(0.75 - q, 0, 1) : 0) + this.gauss() * K.luck * (0.35 + 0.65 * heat);
+    return clamp((raw - K.calm) / (1 - K.calm), 0, 1);
+  }
+
+  // Sends a pass towards `to`. The messier it is, the more it stays back, strays and comes out low, and it may even cross the net.
+  sendMessy(b, to, side, mess, apex) {
+    const K = S.mess, { w, l } = this.court;
+    if (mess > 0) {
+      if (this.rng() < K.over * mess ** 1.3) {
+        const t = { x: b.x * 0.6 + this.gauss() * 1.8, y: R, z: -side * (1 + this.rng() * l * 0.65) };
+        Object.assign(b, arc(b, t, Math.max(3, apex - 1), 0.1));
+        return;
+      }
+      const stay = K.stay * mess * (0.6 + 0.4 * this.rng()), a = this.rng() * Math.PI * 2, r = K.stray * mess * Math.sqrt(this.rng());
+      to.x = clamp(to.x + (b.x - to.x) * stay + Math.cos(a) * r, -w - 2.4, w + 2.4);
+      to.z = side * clamp((to.z + (b.z - to.z) * stay) * side + Math.sin(a) * r, 0.5, l + 2.2);
+      apex -= K.low * mess * (0.3 + 0.7 * this.rng());
+    }
+    Object.assign(b, arc(b, to, Math.max(apex, b.y + 0.7)));
+  }
+
+  // Is this second touch only a scramble? `reach`: how low they have to take it.
+  tooLate(p, q, { run = 0, reach = null }) {
+    const K = S.scramble, b = this.ball, low = reach || (b.y < 0.6 ? 'low' : b.y < 1.2 ? 'bump' : 'set');
+    const late = (K[low] || 0) + K.run * run + (p.dive ? K.dive : 0) + K.far * Math.max(0, Math.abs(b.z) - 3) + (p.human ? 0.5 * clamp(0.7 - q, 0, 1) : 0) - K.control * p.edge.control + this.gauss() * K.luck;
+    return late > K.limit;
+  }
+
+  // Extra spike power earned by the pass and set so far.
+  comboPower() {
+    const c = S.combo, { pass, set } = this.chain;
+    return c.power * (c.pass * pass + c.set * set + (1 - c.pass - c.set) * pass * set);
+  }
+
+  // How high a pass or set goes. A clean one is just right; the worse the touch, the further too low or too high.
+  loft(p, kind, q) {
+    const L = S.loft, [under, over] = L[kind], own = kind === 'pass' ? p.edge.perception : p.edge.control;
+    const miss = clamp((L.clean - q) / (L.clean - L.worst), 0, 1) * (p.human ? 1 - 0.4 * own : 1) * (0.65 + 0.35 * this.rng());
+    return S[kind + 'Apex'] + (this.rng() < 0.5 ? -under : over) * miss + this.gauss() * L.wobble;
   }
 
   // Has this team just been given a set to attack?
@@ -388,7 +548,7 @@ export class Match {
     if (p.air !== 'jump') return;
     const b = this.ball;
     if (this.isSet(p.team) && this.lastPlayer !== p && ((this.plan && this.plan.player === p) || hyp(b.x - p.x, b.z - p.z) < 2)) p.air = 'attack';
-    else if (this.rivalsHaveBall(p) && Math.abs(p.z) < 1.3) p.air = 'block';
+    else if (this.rivalsHaveBall(p) && Math.abs(p.z) < 1.3) { p.air = 'block'; p.swing = null; }
   }
 
   // ---------------------------------------------------------------- high fives
@@ -403,7 +563,7 @@ export class Match {
   humanFive(p) {
     let best = null, bestD = 1e9;
     for (const q of p.team.players) {
-      if (q === p || q.five || q.dive) continue;
+      if (q === p || q.five || q.dive || q.dazed) continue;
       const d = hyp(q.x - p.x, q.z - p.z) + (q.fived && p.fived ? 50 : 0);
       if (d < bestD) { best = q; bestD = d; }
     }
@@ -415,7 +575,7 @@ export class Match {
   autoFives() {
     if (this.phase !== 'point' || this.phaseT < 0.35 || this.phaseT > 2) return;
     const team = this.teams[this.serving], you = team.players.find((p) => p.human);
-    const free = team.players.filter((p) => !p.human && !p.five && !p.dive);
+    const free = team.players.filter((p) => !p.human && !p.five && !p.dive && !p.dazed && !(p.feeling && p.feeling.name === 'star'));
     if (you && !you.fived && !you.five && this.phaseT < 0.9 && free.length) {
       const near = free.reduce((a, b) => (hyp(a.x - you.x, a.z - you.z) <= hyp(b.x - you.x, b.z - you.z) ? a : b));
       free.splice(free.indexOf(near), 1);
@@ -465,7 +625,7 @@ export class Match {
     const wide = P.blockHalfWidth * (this.lastKind === 'spike' ? S.openBlock + S.tightBlock * tight : 1);
     let best = null, bestD = wide;
     for (const p of this.players) {
-      if (p.side === from || !p.blocking || p.grounded || Math.abs(p.z) > 1.2) continue;
+      if (p.side === from || p === this.lastPlayer || !p.blocking || p.grounded || Math.abs(p.z) > 1.2) continue;
       const d = Math.abs(p.x - b.x);
       if (d < bestD && b.y < p.y + P.hand + 0.42 && b.y > p.y + 0.9) { best = p; bestD = d; }
     }
@@ -496,7 +656,7 @@ export class Match {
       b.vy = 2 + this.rng() * 2.5;
       b.z = -from * 0.05;
     }
-    b.hot = 0;
+    b.hot = 0; b.dip = 1;
     this.touches = 0;
     this.lastTeam = null;                                // a block does not use up a touch
     this.registerTouch(best, 'block', centre);
@@ -548,14 +708,15 @@ export class Match {
       this.dive(p, dx, dz);
       return;
     }
-    const block = p.air === 'block' && !p.grounded && this.rivalsHaveBall(p);
+    const block = p.air === 'block' && !p.grounded;                 // hands are up to block: clicking does nothing until you land
     if ((inp.hit || inp.soft) && live && !p.swing && !block) p.swing = { soft: !inp.hit, t: 0, air: !p.grounded, last: 99 };
     p.blocking = !p.grounded && p.air === 'block' && !p.swing && Math.abs(p.z) < 1.3;
 
     if (p.swing) {
       const w = p.swing, b = this.ball;
       if (!p.grounded) w.air = true;
-      const reach = w.air ? P.reachAir : P.reachGround * (1 + 0.1 * p.edge.perception);
+      const first = this.lastTeam !== p.team.i;
+      const reach = w.air ? P.reachAir : (first ? P.receiveReach : P.reachGround) * (1 + 0.1 * p.edge.perception);
       const d = w.air
         ? hyp(b.x - p.x, b.y - (p.y + P.hand), b.z - (p.z - p.side * 0.25))
         : hyp(b.x - p.x, b.z - p.z);
@@ -565,9 +726,9 @@ export class Match {
         const ideal = nth === 1 ? 1.0 : S.setY;
         const now = w.air ? d > w.last || d < 0.5 : b.y <= ideal || (d > w.last && d > 0.8);
         if (now) {
-          let q = 1 - Math.max(0, w.t - 0.1) * 1.9;
+          let q = 1 - Math.max(0, w.t - (first && !w.air ? 0.15 : 0.1)) * 1.9;
           if (w.air) q -= Math.max(0, d - 0.6) * 0.5;
-          else q -= clamp((ideal - b.y - 0.25) / ideal, 0, 1) * 0.6 + Math.max(0, hyp(b.vx, b.vy, b.vz) - 12) * 0.02 * (1 - X.dig * p.edge.perception);
+          else q -= clamp((ideal - b.y - 0.25) / ideal, 0, 1) * 0.5 + Math.max(0, hyp(b.vx, b.vy, b.vz) - 12) * 0.012 * (1 - X.dig * p.edge.perception);
           const spike = w.air && this.isSet(p.team);       // only a set can be spiked
           const kind = spike ? (w.soft ? 'tip' : 'spike') : w.soft ? 'over' : 'play';
           const aim = kind === 'play' && nth < 3 ? { x: inp.turn * this.court.w * 0.72 } : this.viewTarget(kind === 'play' ? 'over' : kind, b, inp);
@@ -635,13 +796,16 @@ export class Match {
   diveTouch(p) {
     const b = this.ball;
     if (p.dive.t > P.diveTime + 0.12 || !this.canTouch(p)) return;
-    if (b.y < 1.3 && hyp(b.x - p.x - p.dive.x * 0.5, b.z - p.z - p.dive.z * 0.5) < 1.05 * (1 + 0.1 * p.edge.perception)) this.contact(p, 'play', 0.55 + X.digTouch * 2 * p.edge.perception, null);
+    const e = p.reflex;
+    if (p.dive.miss || b.y > 1.3 || hyp(b.x - p.x - p.dive.x * 0.5, b.z - p.z - p.dive.z * 0.5) > P.diveReach * (1 + X.dive * e)) return;
+    if (!p.human && this.lastTeam !== p.team.i && this.rng() < missChance(this, hyp(b.vx, b.vy, b.vz), p.skill) * P.diveMiss * (1 - X.diveHold * e)) { p.dive.miss = true; return; }      // got there, but could not hold it
+    this.contact(p, 'play', P.diveTouch + X.diveTouch * e + this.gauss() * 0.08, null);
   }
 
   movePlayer(p) {
     if (p.dive) {
       p.dive.t += DT;
-      const v = p.dive.t < P.diveTime ? P.diveSpeed : 0;
+      const v = p.dive.t < P.diveTime ? P.diveSpeed * (1 + X.dive * p.reflex) : 0;
       p.vx = p.dive.x * v; p.vz = p.dive.z * v;
       if (p.dive.t > P.diveTime + P.diveRecover) { p.dive = null; this.setAnim(p, 'idle'); }
     }

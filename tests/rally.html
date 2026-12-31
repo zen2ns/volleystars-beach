@@ -1,0 +1,26 @@
+<!doctype html><meta charset="utf-8"><title>Rally test</title><style>body{font:14px/1.6 monospace;padding:20px;white-space:pre-wrap}</style><body>running...
+<script type="module">
+// How rallies go: how often serves and spikes are kept up, how passes and sets vary, and what perception does for dives.
+// Computer players only (?n= matches each), then a person's buttons played by the bot. Result: window.result.
+const n = +new URLSearchParams(location.search).get('n') || 12, dir = new URLSearchParams(location.search).get('src') || 'src', jobs = [];
+for (const size of [2, 3, 6]) for (const diff of ['easy', 'medium', 'hard']) jobs.push({ size, diff, per: 5 });
+for (const size of [3, 6]) for (const per of [2, 9]) jobs.push({ size, diff: "medium", per });
+for (const per of [2, 5, 9]) jobs.push({ size: 3, diff: 'medium', per, human: true });
+const code = `import { Match } from '${new URL('../' + dir + '/sim/match.js', location.href)}'; import { botInput } from '${new URL('../' + dir + '/sim/bot.js', location.href)}';
+onmessage = (e) => { const { id, size, diff, per, human, n } = e.data, r = { rallies: 0, touches: 0, serves: 0, servesUp: 0, spikes: 0, spikesUp: 0, dives: 0, diveSaves: 0, wins: 0, youDives: 0, youSaves: 0 }, air = { pass: [], set: [] }, top = { pass: [], set: [] };
+  for (let s = 0; s < n; s++) { const cards = Array.from({ length: size * 2 }, (_, i) => [5, 5, 5, (human ? i === 0 : i < size) ? per : 5]), m = new Match({ size, difficulty: diff, seed: 50 + s, human: !!human, cards }), st = {}; let open = null, g = 0;
+    while (m.phase !== 'over' && g++ < 200000) { const was = m.players.map((p) => !!p.dive); m.step(human ? botInput(m, st) : undefined);
+      m.players.forEach((p, i) => { if (p.dive && !was[i] && p.team.i === 0) { r.dives++; if (p.human) r.youDives++; } });
+      for (const e of m.events) { if (e.type !== 'hit') { if (e.type === 'point') open = null; continue; }
+        if (open && e.player.team !== open.team && e.kind !== 'block') { r[open.k + 'Up']++; } open = null;
+        if (e.player.touchKind === 'dive' && e.player.team.i === 0 && e.player.dive) { r.diveSaves++; if (e.player.human) r.youSaves++; }
+        if (e.kind === 'serve' || e.kind === 'spike') { const f = m.flight; if (f && !f.fault && Math.abs(f.x) < m.court.w && Math.abs(f.z) < m.court.l && f.z * e.player.side < 0) { open = { k: e.kind + 's', team: e.player.team }; r[e.kind + 's']++; } }
+        if (e.kind === 'pass' || e.kind === 'set') { const f = m.flight; air[e.kind].push(m.plan ? m.plan.t - m.time : f.t); top[e.kind].push(Math.max(...f.path.map((q) => q.y))); } }
+      m.events.length = 0; }
+    r.wins += m.winner === 0; r.rallies += m.stats.rallies; r.touches += m.stats.touches; }
+  const q = (a) => { a.sort((x, y) => x - y); return [0.05, 0.5, 0.95].map((k) => a[Math.floor(a.length * k)].toFixed(1)).join('/'); };
+  postMessage({ id, line: (human ? 'you ' : 'ai  ') + diff.padEnd(6) + ' ' + size + 'v' + size + ' perception ' + String(per).padEnd(2) + ' | won ' + String(Math.round(100 * r.wins / n)).padStart(3) + '% touches/rally ' + (r.touches / r.rallies).toFixed(1).padStart(4) + ' | kept up: serves ' + Math.round(100 * r.servesUp / r.serves) + '% spikes ' + Math.round(100 * r.spikesUp / r.spikes) + '% | dives/rally ' + ((human ? r.youDives : r.dives) / r.rallies).toFixed(2) + ' saved ' + Math.round(100 * (human ? r.youSaves / (r.youDives || 1) : r.diveSaves / (r.dives || 1))) + '% | height low/mid/high pass ' + q(top.pass) + ' set ' + q(top.set) + ' | seconds pass ' + q(air.pass) + ' set ' + q(air.set) }); };`;
+const src = URL.createObjectURL(new Blob([code], { type: 'text/javascript' })), out = [], todo = jobs.map((j, id) => ({ ...j, id, n }));
+await Promise.all(Array.from({ length: Math.min(10, Math.max(1, navigator.hardwareConcurrency - 2)) }, () => new Promise((ok) => { const w = new Worker(src, { type: 'module' }); const next = () => { const j = todo.shift(); if (j) w.postMessage(j); else { w.terminate(); ok(); } }; w.onmessage = (e) => { out[e.data.id] = e.data.line; next(); }; w.onerror = (e) => { document.body.textContent = 'failed ' + e.message; }; next(); })));
+window.result = out.join('\n'); document.body.innerText = window.result;
+</script>

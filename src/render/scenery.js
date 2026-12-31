@@ -1,27 +1,8 @@
-// Shapes for the beach: palms, grass, rocks, hills, umbrellas, sails.
+// Plants on the beach: palms and grass.
 import * as THREE from 'three';
-import { V, grid, mix, ss } from './shapes.js';
-import { tileNoise } from './textures.js';
+import { V, grid, ss } from './shapes.js';
 
-const n1 = tileNoise(8, 77), n2 = tileNoise(16, 78);
-const lump = (x, y, z) => (n1(x * 0.21 + y * 0.13, z * 0.21 - y * 0.17) - 0.5) + (n2(x * 0.31 - z * 0.12, y * 0.31 + z * 0.2) - 0.5) * 0.5;
 const C = (c) => new THREE.Color(c);
-
-export function rock(p, x, y, z, r, seed) {
-  const g = new THREE.SphereGeometry(1, 14, 10), a = g.attributes.position, v = V(0, 0, 0);
-  for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i); const k = 1 + lump(v.x * 5 + seed, v.y * 5, v.z * 5) * 0.75; a.setXYZ(i, v.x * k, v.y * k * 0.74, v.z * k * 0.9); }
-  g.computeVertexNormals();
-  const top = C('#a39a92'), low = C('#57504f'), moss = C('#6c7048');
-  p.add(g, (q, n) => low.clone().lerp(top, ss(-0.5, 0.9, n.y)).lerp(moss, ss(0.75, 1, n.y) * 0.35), [x, y, z], r, [0, seed, 0]);
-}
-
-export function hill(p, x, y, z, a, b, c, seed, sandy = true) {
-  const g = new THREE.SphereGeometry(1, 40, 14, 0, Math.PI * 2, 0, Math.PI * 0.56), at = g.attributes.position, v = V(0, 0, 0);
-  for (let i = 0; i < at.count; i++) { v.fromBufferAttribute(at, i); const k = 1 + lump(v.x * 2.6 + seed, v.y * 1.4, v.z * 2.6) * 0.95 + lump(v.x * 7, v.y * 4 + seed, v.z * 7) * 0.2; at.setXYZ(i, v.x * mix(1, k, 0.5), v.y * k, v.z * mix(1, k, 0.5)); }
-  g.computeVertexNormals();
-  const green = C('#4f7a45'), dry = C('#8d9a5c'), cliff = C('#a08c74'), sand = C('#e2c793');
-  p.add(g, (q, n) => { const h = (q.y - y) / b, k = green.clone().lerp(dry, ss(0.4, 0.62, n1(q.x * 0.06, q.z * 0.06))).lerp(cliff, ss(0.72, 0.4, n.y) * 0.8); return sandy ? k.lerp(sand, ss(0.2, 0.08, h)) : k; }, [x, y, z], [a, b, c]);
-}
 
 // Trunk goes into `solid`, fronds into `leaf`.
 export function palm(solid, leaf, x, y0, z, h, bend, s) {
@@ -60,17 +41,3 @@ export function grass(leaf, x, y, z, s, seed) {
   const lo = C('#7d7a42'), hi = C('#b9b36a');
   leaf.add(g, (q) => lo.clone().lerp(hi, ss(0, 0.6 * s, q.y - y)), [x, y, z], 1, [0, 0, 0], (q) => (q.y / s) * 0.35);
 }
-
-export function umbrella(solid, cloth, x, y, z, c1, c2, lean) {
-  const tip = V(x - Math.sin(lean) * 2.75, y + 2.7, z), rot = [0, 0, lean];
-  solid.add(new THREE.CylinderGeometry(0.028, 0.032, 2.8, 8), '#d9d2c4', [x - Math.sin(lean) * 1.3, y + 1.3, z], 1, rot);
-  solid.ball('#d9d2c4', [tip.x, tip.y + 0.03, tip.z], 0.05);
-  for (let i = 0; i < 8; i++) {                         // cloth sagging between eight ribs
-    const g = grid(6, 6, (u, v) => { const a = -((i + u) / 8) * Math.PI * 2, sag = Math.sin(u * Math.PI), r = 1.45 * v * (1 - 0.05 * sag * v); return V(Math.cos(a) * r, -0.62 * v ** 1.7 - 0.05 * sag * v * v, Math.sin(a) * r); }, false);
-    cloth.add(g, i % 2 ? c1 : c2, [tip.x, tip.y, tip.z], 1, rot);
-    const a = -(i / 8) * Math.PI * 2;
-    cloth.add(grid(4, 1, (u, v) => { const b = -((i + u) / 8) * Math.PI * 2; return V(Math.cos(b) * 1.44, -0.62 - 0.05 * Math.sin(u * Math.PI) - v * (0.1 + 0.05 * Math.sin(u * Math.PI)), Math.sin(b) * 1.44); }, false), i % 2 ? c2 : c1, [tip.x, tip.y, tip.z], 1, rot);
-  }
-}
-
-export const sail = (h, w, belly) => grid(6, 8, (u, v) => V(belly * Math.sin(u * Math.PI) * Math.sin(Math.min(1, v * 1.2) * Math.PI), h * v, -w * u * (1 - v)), false);

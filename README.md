@@ -17,9 +17,17 @@ WASD move, mouse left/right turns your view and aims, left click hit (hold S to 
 ## Checks (with the game running locally)
 - `tests/index.html?n=6`: plays 270 matches across all sizes and difficulties.
 - `tests/lineup.html` (add `?face=1` for close-ups) and `tests/poses.html`: everyone, and every move.
+- `tests/scene.html?view=play` (or `beach`, `far`, `close`): the surroundings from several places at once.
+- `tests/feelings.html`: the small reactions (sad after a drop, angry after a stolen ball, three spike celebrations), frame by frame.
+- `tests/daze.html`: somebody hit by a spike they dropped, frame by frame (`?front=1`).
+- `tests/drops.html`: how often a spike is kept up when it comes right at a defender, close to one, or far from everybody.
+- `tests/rally.html`: how often serves and spikes are kept up, how high passes and sets go, and what perception does for dives.
 - `tests/stats.html`: how much each stat matters, and how the characters compare (`?part=people`, `?part=you`).
+- `tests/lineup.html?who=Kai,Rachel&n=4`: chosen people side by side (`&face=1` close up, `&back=1` from behind).
+- `tests/flow.html`: how varied rallies are after hard spikes, spikes, serves and free balls (clean set and spike, scramble, straight over, lost).
 - `tests/draft.html`: checks that friends fill both teams before anybody made up gets a place.
 - `tests/cost.html`: what each picture effect costs on the graphics card. `tests/look.html`: a still for comparing sharpness (`?scale=0.7`).
+- `tests/block.html`: you block and keep clicking; nobody may hit the ball twice in a row (`?soft=1` for the other button).
 - `tests/sets.html`: where sets land by control, and how spikes do by distance from the net.
 - `tests/close.html`: one head and neck from eight sides, to spot things poking through (`?who=Noah`).
 - `tests/calls.html`: how often a ball is called yours with a teammate nearer.

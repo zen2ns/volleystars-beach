@@ -1,0 +1,19 @@
+<!doctype html><meta charset="utf-8"><title>Surroundings</title><style>body{margin:0;background:#222}img{display:block;float:left;width:50%}</style><body><iframe id="f" src="../?manual=1&bot=1&seed=3" style="border:0;width:960px;height:540px;position:absolute;left:-3000px"></iframe><script>
+// The surroundings from several places in one page. ?view=play|beach|far|close picks a set, or ?cam=x,y,z,tx,ty,tz for one. Result: window.done
+const q = new URLSearchParams(location.search), f = document.getElementById('f'), sets = {
+  play: ['0,3.4,13,0,1.3,2', '-3,3.4,13,-3,1.3,2', '3,3.4,13,3,1.3,2', '0,3.2,8,0,3,-4'],
+  beach: ['-2,2.2,2,-14,1.4,-3', '3,3,-8,-8,2,-34', '2,2.4,3,14,0.6,3', '-3,2.4,3,-13,1,11'],
+  far: ['0,4,0,60,3,-90', '0,4,-10,-30,6,-110', '0,4,0,90,3,20', '0,4,0,-60,6,-60'],
+  close: ['-8.6,2.2,-1,-13.5,1.8,-2', '5.6,1.5,6.6,8.9,0.4,4.5', '-7.5,1.6,8,-11,0.8,9.8', '10,2,-6,42,1,-46'],
+};
+f.onload = async () => {
+  const w = f.contentWindow; for (let i = 0; i < 60 && !w.game; i++) await new Promise((r) => setTimeout(r, 200));
+  const g = w.game, saved = localStorage.getItem('sandy-spike-settings'); g.settings.teamSize = 2; g.start(); g.step(200, false);
+  for (const s of q.has('cam') ? [q.get('cam')] : sets[q.get('view') || 'play']) {
+    const [x, y, z, a, b, c] = s.split(',').map(Number); g.rig.update = () => { g.camera.position.set(x, y, z); g.camera.lookAt(a, b, c); };
+    g.step(6); const i = new Image(); i.src = w.document.getElementById('view').toDataURL('image/jpeg', 0.92); if (q.has('cam')) i.style.width = '100%'; document.body.append(i); await i.decode();
+  }
+  if (saved) localStorage.setItem('sandy-spike-settings', saved);
+  window.info = g.renderer.info.render; window.done = true;
+};
+</script>

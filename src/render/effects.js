@@ -45,6 +45,10 @@ export class Effects {
     this.teams.frustumCulled = false; this.teams.renderOrder = 2; scene.add(this.teams);
     scene.add(this.ball, this.shadow, this.land, this.spot, this.timer, this.you, this.arrow);
 
+    const sh = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5, r = i % 2 ? 0.45 : 1; sh[i ? 'lineTo' : 'moveTo'](Math.sin(a) * r, Math.cos(a) * r); }
+    const sg = new THREE.ExtrudeGeometry(sh, { depth: 0.35, bevelEnabled: false }); sg.translate(0, 0, -0.175);
+    this.stars = new THREE.InstancedMesh(sg, paint('#ffd23f'), 4 * 12);                   // circling above anybody who is dazed
+    this.stars.frustumCulled = false; this.stars.count = 0; scene.add(this.stars);
     this.puffs = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshBasicMaterial({ color: '#ffffff' }), N);
     this.puffs.frustumCulled = false;
     this.p = Array.from({ length: N }, () => ({ life: 0 }));
@@ -78,6 +82,17 @@ export class Effects {
   confetti(x, z) {
     const c = ['#ff5d4d', '#ffd23f', '#19b8a6', '#5a4fd6', '#ff8fc0', '#ffffff'];
     for (let i = 0; i < 24; i++) this.spawn(x + (Math.random() - 0.5) * 6, 4 + Math.random() * 2.5, z + (Math.random() - 0.5) * 5, (Math.random() - 0.5) * 2, Math.random() * 1.5, (Math.random() - 0.5) * 2, 0.06 + Math.random() * 0.04, 2.4, c[i % 6], 2.2, true);
+  }
+
+  // heads: [{ x, y, z, k }], the top of each dazed head and how big its stars are, 0 to 1
+  dizzy(heads, time) {
+    let n = 0;
+    for (const h of heads) for (let i = 0; i < 4; i++) {
+      const a = time * 5.5 + i * Math.PI / 2;
+      o.position.set(h.x + Math.cos(a) * 0.31, h.y + 0.13 + Math.sin(a * 2) * 0.025, h.z + Math.sin(a) * 0.31);
+      o.rotation.set(0, -a * 1.4, 0.2); o.scale.setScalar(Math.max(1e-4, 0.1 * h.k)); o.updateMatrix(); this.stars.setMatrixAt(n++, o.matrix);
+    }
+    this.stars.count = n; if (n) this.stars.instanceMatrix.needsUpdate = true;
   }
 
   // press: 0..1, how hard the ball is pressed right now; flat: true when it is hit forward rather than up

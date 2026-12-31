@@ -6,7 +6,7 @@ import { botInput } from '../src/sim/bot.js';
 export function playMatch(o) {
   const m = new Match(o), bot = {}, bad = [];
   const sets = {}; let run = 0, runMax = 0, mates = 0;
-  let fives = 0, before3 = '', lastTouch = null, count = 0, side = null, steps = 0;
+  let blocker = null, blockAt = 0, stars = [0, 0, 0], dazes = 0, drops = 0, knocked = false, kill = null, fives = 0, before3 = '', lastTouch = null, count = 0, side = null, steps = 0;
   const kinds = {};
   const check = (ok, msg) => { if (!ok && bad.length < 5) bad.push(msg + ' @' + m.time.toFixed(2)); };
   while (m.phase !== 'over' && steps++ < 60 * 60 * 40) {
@@ -18,7 +18,13 @@ export function playMatch(o) {
     }
     check(Number.isFinite(m.ball.x + m.ball.y + m.ball.z), 'ball position is not a number');
     for (const e of m.events) {
+      if (e.type === 'bonk') {
+        check(e.dazed === (before3 === 'spike' && !knocked), 'dazed by something other than a spike, or not by one');
+        if (e.dazed) dazes++; else drops++; knocked = true;
+      }
+      if (e.type === 'steal') check(e.player.human && !e.from.human && e.player.team === e.from.team, 'odd steal');
       if (e.type === 'hit') {
+        knocked = false;
         kinds[e.kind] = (kinds[e.kind] || 0) + 1;
         if (e.kind === 'spike' || e.kind === 'tip') check(before3 === 'set', 'spike without a set');
         if (e.kind === 'block') check(Math.abs(e.player.z) < 1.4, 'block away from the net');
@@ -27,17 +33,21 @@ export function playMatch(o) {
           const q = m.setFor; sets[q.id] = (sets[q.id] || 0) + 1; run = q.human ? run + 1 : 0; runMax = Math.max(runMax, run);
         }
         if (e.kind === 'serve') { lastTouch = null; count = 0; side = null; check(e.player === m.server, 'wrong server'); }
-        else if (e.kind === 'block') { lastTouch = null; count = 0; side = null; }
+        else if (e.kind === 'block') { blocker = e.player; blockAt = m.time; lastTouch = null; count = 0; side = null; }
         else {
           if (e.player.team !== side) { side = e.player.team; count = 0; lastTouch = null; }
           count++;
           check(count <= 3, 'four touches');
           check(lastTouch !== e.player, 'double touch');
+          if (e.player === blocker) check(e.player.grounded && m.time - blockAt > 0.35, 'blocker hit it again at once');
+          blocker = null;
           lastTouch = e.player;
         }
       }
       if (e.type === 'five') { fives++; if (m.human && e.a.team.i === 0 && !e.a.human && !e.b.human) mates++; check(e.a.team === e.b.team && e.a !== e.b, 'odd high five'); check(e.a.team.i === m.serving, 'high five after losing the point'); }
       if (e.type === 'point') {
+        const q = m.players.filter((p) => p.feeling && p.feeling.name === 'star'), won = m.lastKind === 'spike' && m.lastTeam === e.team;
+        check(q.length === (won ? 1 : 0) && (!won || q[0] === m.lastPlayer), 'wrong person celebrating a spike'); if (won) stars[q[0].star]++;
         const after = m.teams.map((t) => t.score);
         check(after[0] + after[1] === before[0] + before[1] + 1, 'score jumped');
         check(m.serving === e.team, 'point winner should serve');
@@ -52,7 +62,7 @@ export function playMatch(o) {
   if (m.human && m.size > 2) check(runMax <= C.human.setRunYou, 'too many sets in a row to you');
   const hi = Math.max(a, b), lo = Math.min(a, b);
   check(hi >= m.points && hi - lo >= 2 && (hi === m.points || hi - lo === 2), 'bad final score ' + a + '-' + b);
-  return { m, a, b, bad, kinds, fives, sets, minutes: m.time / 60 };
+  return { m, stars, dazes, drops, a, b, bad, kinds, fives, sets, minutes: m.time / 60 };
 }
 
 // n matches of one setup, summed up in one line.

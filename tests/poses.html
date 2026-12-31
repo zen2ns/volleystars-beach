@@ -2,7 +2,7 @@
 <style>body{margin:0;background:#bfe6ea}canvas{display:block}</style>
 <script type="importmap">{ "imports": { "three": "../vendor/three.module.js" } }</script>
 <script type="module">
-// Every move from the side, for checking joints. ?close=0 or 6: six moves, larger. ?back=1: from behind. ?who=3: other people.
+// Every move from the side, for checking joints. ?close=0 or 6: six moves, larger. ?back=1: from behind. ?who=3: other people. ?one=1: the same person in every move.
 import * as THREE from 'three';
 import { Character, STILL } from '../src/render/character.js';
 import { LOOKS, TEAMS } from '../src/looks.js';
@@ -13,7 +13,7 @@ const q = new URLSearchParams(location.search), all = [{ ...g, ready: 1, ball: b
 const list = q.has('close') ? all.slice(+q.get('close'), +q.get('close') + 6) : all;
 list.forEach((p, i) => {
   const s = new THREE.Scene(); s.background = new THREE.Color('#bfe0e4');
-  const c = new Character(LOOKS[(i * 5 + (+q.get('who') || 0)) % LOOKS.length], TEAMS[i % 2]);
+  const c = new Character(LOOKS[((q.has('one') ? 0 : i * 5) + (+q.get('who') || 0)) % LOOKS.length], TEAMS[i % 2]);
   s.add(new THREE.HemisphereLight('#e6f6ff', '#f2c98d', 1.55), c.root);
   const d = new THREE.DirectionalLight('#fff0d2', 2.3); d.position.set(3, 8, 7); s.add(d);
   const f = new THREE.Mesh(new THREE.PlaneGeometry(9, 9).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#fbdc9c' })); s.add(f);
