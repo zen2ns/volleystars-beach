@@ -48,6 +48,7 @@ const alive = async () => { const a = g.renderer.info.render.frame; await wait(2
     const ext = g.renderer.getContext().getExtension('WEBGL_lose_context'); ext.loseContext(); await wait(500); ok('graphics card lost: pauses and says so', g.state === 'pause' && /graphics card/i.test(d.body.innerText), g.state);
     const again = new Promise((r) => { f.onload = () => r(true); }); ext.restoreContext(); ok('and reloads when it is back', await Promise.race([again, wait(6000)]));
   } catch (e) { errs.push(e.stack); }
+  f.remove(); await wait(200);                    // gone first, so it cannot save anything afterwards
   if (saved === null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, saved);
   window.result = out.join('\n') + '\nerrors: ' + (errs.length ? [...new Set(errs)].join(' | ') : 'none'); document.title = 'done';
 })();
