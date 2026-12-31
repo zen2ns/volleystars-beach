@@ -9,7 +9,7 @@ import { Character, STILL, prepare, isBuilt, dismiss } from './render/character.
 import { B } from './render/rig.js';
 import { portrait, takePortrait } from './render/portrait.js';
 import { draft } from './sim/stats.js';
-import { Post } from './render/post.js';
+import { Post, LEVELS } from './render/post.js';
 import { Effects } from './render/effects.js';
 import { CameraRig } from './render/cameras.js';
 import { Input } from './input.js';
@@ -96,7 +96,8 @@ function go(to) {
   ui.show(to);
 }
 const start = () => { newMatch(false); go('play'); if (!useBot) input.lock(); };
-const pause = () => { if (state === 'play') go('pause'); };
+let pausedAt = 0;
+const pause = () => { if (state === 'play') { go('pause'); pausedAt = performance.now(); } };
 
 const ui = new UI(settings, {
   play: start,
@@ -113,7 +114,12 @@ const ui = new UI(settings, {
 });
 input.on = {
   unlocked: () => { if (!useBot) pause(); },
-  pause: () => { if (state === 'play') pause(); else if (state === 'pause') { go('play'); input.lock(); } },
+  pause: (key) => {
+    if (state === 'play') pause();
+    else if (state === 'pause' && !(key === 'Escape' && performance.now() - pausedAt < 400)) {      // the same Escape that let go of the mouse
+      go('play'); input.lock();
+    }
+  },
   help: () => ui.toggleKeys(),
   mute: () => { settings.muted = !settings.muted; setMuted(settings.muted); ui.sync(); },
   zoom: (d) => { rig.zoom = Math.max(0.75, Math.min(1.7, rig.zoom + d * 0.08)); },
@@ -186,6 +192,8 @@ function step(inp) {
 const mix = (a, b, k) => a + (b - a) * k;
 const v3 = new THREE.Vector3();
 
+let frame = 0, detail = LEVELS[0];               // how much this computer can handle (see LEVELS in post.js)
+renderer.shadowMap.autoUpdate = false;
 function draw(dt) {
   const k = state === 'pause' ? 1 : Math.min(1, acc / DT), b = match.ball;
   view.b.x = mix(prev.b.x, b.x, k); view.b.y = mix(prev.b.y, b.y, k); view.b.z = mix(prev.b.z, b.z, k);
@@ -223,7 +231,12 @@ function draw(dt) {
   }
   if (confettiLeft > 0 && state === 'over' && match.winner === 0 && (confettiT -= dt) < 0) { confettiT = 0.22; confettiLeft--; fx.confetti(view.p.x, view.p.z - 2); }
   world.sand.update(renderer, dt);
-  post.render(scene, camera, () => world.sea.reflect(renderer, scene, camera));
+  people.forEach((c) => { c.distant = c.root.position.distanceTo(camera.position) > detail.near; });
+  for (const c of world.fans) c.distant = c.root.position.distanceTo(camera.position) > detail.near;
+  post.render(scene, camera, () => {
+    world.sea.reflect(renderer, scene, camera);
+    renderer.shadowMap.needsUpdate = ++frame % detail.shadows === 0;      // after the reflection, which must not use it up
+  });
 }
 
 // ------------------------------------------------------------------ digging into the sand
@@ -335,19 +348,22 @@ function advance(real, show = true) {
 }
 
 function resize() {
+  if (!innerWidth || !innerHeight) return;         // folded away to nothing: keep the last size
   const high = settings.quality === 'high', most = Math.sqrt((high ? 2.6e6 : 1.3e6) / (innerWidth * innerHeight)), ratio = Math.min(devicePixelRatio, high ? 2 : 1, most);      // up to 1920 x 1350 dots or so
   renderer.setPixelRatio(ratio); renderer.setSize(innerWidth, innerHeight, false);
   post.resize(innerWidth, innerHeight, ratio, high);
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
 }
 function applyQuality() {
+  post.stuck = false; if (post.size && post.level) post.setLevel(0);
   const high = settings.quality === 'high';
-  world.sea.mat.uniforms.mirrorOn.value = high ? 1 : 0;
+  world.sea.mat.uniforms.mirrorOn.value = high && detail.mirror ? 1 : 0;
   world.sun.shadow.mapSize.setScalar(high ? 2048 : 1024);
   if (world.sun.shadow.map) { world.sun.shadow.map.dispose(); world.sun.shadow.map = null; }
   resize();
 }
 
+post.onLevel = (l) => { detail = l; world.sea.mat.uniforms.mirrorOn.value = settings.quality === 'high' && l.mirror ? 1 : 0; };
 addEventListener('resize', resize);
 addEventListener('pointerdown', () => initAudio(), { once: true });
 input.sens = settings.sensitivity;
@@ -362,7 +378,8 @@ const manual = params.has('manual');            // tests step the game themselve
 renderer.setAnimationLoop((t) => {
   const dt = lastT ? (t - lastT) / 1000 : 0;
   lastT = t;
-  if (!manual) advance(dt);
+  if (manual) return;
+  const a = performance.now(); advance(dt); post.cpu = post.cpu * 0.95 + (performance.now() - a) * 0.05;
 });
 
 // The first picture is the slowest one. Draw it behind the loading screen, then lift that.
@@ -370,6 +387,13 @@ advance(DT);
 await loading(1);
 advance(DT);
 window.loadDone();
+
+// The graphics card can be taken away (a driver update, waking up from sleep). Pause, and start again when it is back.
+canvas.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault(); renderer.setAnimationLoop(null); pause();
+  window.showFail('The graphics card was interrupted. The game will reload by itself in a moment. If not, refresh the page.');
+});
+canvas.addEventListener('webglcontextrestored', () => location.reload());
 
 // For testing from the console.
 window.game = {

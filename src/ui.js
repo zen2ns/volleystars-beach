@@ -15,6 +15,9 @@ export function loadSettings() {
   if (!C.court.size[out.teamSize]) out.teamSize = C.defaults.teamSize;
   if (!C.skill[out.difficulty]) out.difficulty = C.defaults.difficulty;
   if (!LOOKS[out.look]) out.look = 0;
+  if (![7, 11, 15, 21].includes(out.points)) out.points = C.defaults.points;
+  if (!['high', 'low'].includes(out.quality)) out.quality = C.defaults.quality;
+  out.sensitivity = Math.max(0.3, Math.min(2.5, out.sensitivity));
   return out;
 }
 export function saveSettings(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* fine */ } }
@@ -50,7 +53,7 @@ export class UI {
     };
     $('myCard').onclick = () => { initAudio(); sfx.click(); $('pick').hidden = false; const c = $('cards').children[this.s.look]; c.focus({ preventScroll: true }); $('cards').scrollTop = c.offsetTop - $('cards').offsetTop - 8; };
     $('pick').onclick = (e) => { if (e.target === $('pick') || e.target.closest('.close')) $('pick').hidden = true; };
-    addEventListener('keydown', (e) => { if (e.code === 'Escape' && !$('pick').hidden) $('pick').hidden = true; });
+    addEventListener('keydown', (e) => { if (e.code === 'Escape') $('pick').hidden = $('how').hidden = true; });
     const step = (d) => () => { this.s.look = (this.s.look + d + LOOKS.length) % LOOKS.length; initAudio(); sfx.click(); this.sync(); on.setting('look'); };
     $('prevLook').onclick = step(-1); $('nextLook').onclick = step(1);
     $('sens').oninput = (e) => { this.s.sensitivity = Number(e.target.value); on.setting('sensitivity'); };

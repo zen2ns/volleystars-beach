@@ -1,0 +1,37 @@
+<!doctype html><meta charset="utf-8"><title>Stress test</title><style>body{font:14px/1.6 monospace;padding:20px;white-space:pre-wrap}</style><body>running...
+<script type="module">
+// Matches with a person who mashes buttons at random, stands still, or runs off, and with extreme cards. Looks for broken numbers, lost
+// balls, stuck points, wrong scores and crashes. ?secs= how long (25)
+const secs = +new URLSearchParams(location.search).get('secs') || 25, n = Math.min(6, Math.max(1, navigator.hardwareConcurrency - 2));
+const code = `import { Match } from '${new URL('../src/sim/match.js', location.href)}'; import { botInput } from '${new URL('../src/sim/bot.js', location.href)}';
+onmessage = ({ data: { id, secs } }) => { const bad = {}, t0 = performance.now(); let matches = 0, steps = 0, longest = 0, unfinished = 0; const fail = (k, s) => { bad[k] = bad[k] || []; if (bad[k].length < 3) bad[k].push(s); };
+  for (let s = id * 1000; performance.now() - t0 < secs * 1000; s++) {
+    let r = s * 7919 + 1; const rnd = () => ((r = (r * 1103515245 + 12345) % 2147483648) / 2147483648); for (let i = 0; i < 5; i++) rnd();
+    const size = 2 + s % 5, style = ['mash', 'still', 'run', 'bot', 'both'][Math.floor(rnd() * 5)], extreme = [() => 1, () => 10, () => (rnd() < 0.5 ? 1 : 10), () => 1 + Math.floor(rnd() * 10)][Math.floor(rnd() * 4)], points = [7, 11, 15][s % 3], difficulty = ['easy', 'medium', 'hard'][Math.floor(rnd() * 3)];
+    const name = [size + 'v' + size, style, difficulty, 'seed ' + s].join(' ');
+    try {
+      const m = new Match({ size, seed: s, points, difficulty, human: true, cards: Array.from({ length: size * 2 }, () => [0, 0, 0, 0].map(extreme)) }), st = {}; let k = 0, phase = '', since = 0, held = { mx: 0, mz: 0 }, hold = 0;
+      while (m.phase !== 'over' && k < 60 * 60 * 25 && performance.now() - t0 < secs * 1000 + 4000) {
+        let inp = { mx: 0, mz: 0, hit: false, soft: false, jump: false, dive: false, hitHeld: false, turn: 0 };
+        if (style === 'bot' || (style === 'both' && k % 400 < 200) || (style !== 'mash' && m.server === m.human && (m.phase === 'serve' || m.phase === 'ready'))) inp = botInput(m, st);
+        else if (style === 'mash' || style === 'both') { if (--hold < 0) { hold = rnd() * 30; held = { mx: Math.round(rnd() * 2 - 1), mz: Math.round(rnd() * 2 - 1) }; } Object.assign(inp, held, { hit: rnd() < 0.2, soft: rnd() < 0.08, jump: rnd() < 0.1, dive: rnd() < 0.04, hitHeld: rnd() < 0.6, turn: rnd() * 2 - 1 }); }
+        else if (style === 'run') { inp.mx = Math.sin(k / 300) > 0 ? 1 : -1; inp.mz = Math.cos(k / 170) > 0 ? 1 : -1; }
+        m.step(inp); m.events.length = 0; k++; steps++;
+        const b = m.ball;
+        if (!isFinite(b.x + b.y + b.z + b.vx + b.vy + b.vz)) { fail('broken ball', name); break; }
+        if (Math.abs(b.x) > 60 || Math.abs(b.z) > 60 || b.y > 40 || b.y < -1) { fail('ball far away', name + ' ' + [b.x, b.y, b.z].map((v) => v.toFixed(0))); break; }
+        for (const p of m.players) { if (!isFinite(p.x + p.y + p.z + p.yaw)) fail('broken player', name); if (Math.abs(p.x) > 25 || Math.abs(p.z) > 30 || p.y > 3 || p.y < -0.5) fail('player far away', name + ' ' + [p.x, p.y, p.z].map((v) => v.toFixed(1)) + (p.human ? ' you' : '')); if (p.grounded && p.z * p.side < -0.3) fail('across the net', name + (p.human ? ' you' : ' ai')); }
+        if (m.touches > 3) fail('more than 3 touches', name);
+        const key = m.phase + m.teams[0].score + '-' + m.teams[1].score + m.touches + m.lastTeam + m.lastKind; if (key !== phase) { phase = key; since = k; } if (k - since > 60 * 20) { fail('stuck', name + ' in ' + m.phase + ' after ' + m.lastKind); break; }
+      }
+      longest = Math.max(longest, k / 60); matches++;
+      if (m.phase !== 'over') unfinished++; else { const [a, c] = m.teams.map((t) => t.score), hi = Math.max(a, c), lo = Math.min(a, c); if (hi < points || hi - lo < 2 || (hi > points && hi - lo !== 2) || (a > c) !== (m.winner === 0)) fail('wrong final score', name + ' ' + a + '-' + c); }
+    } catch (e) { fail('CRASH ' + e.message, name + ' ' + (e.stack || '').split('\\n')[1]); }
+  }
+  postMessage({ bad, matches, steps, longest, unfinished }); };`;
+const src = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+const all = await Promise.all(Array.from({ length: n }, (_, id) => new Promise((ok) => { const w = new Worker(src, { type: 'module' }); w.onmessage = (e) => { w.terminate(); ok(e.data); }; w.onerror = (e) => ok({ bad: { ['could not run ' + e.message]: [''] }, matches: 0, steps: 0, longest: 0, unfinished: 0 }); w.postMessage({ id, secs }); })));
+const bad = {}; for (const a of all) for (const k in a.bad) (bad[k] = bad[k] || []).push(...a.bad[k]);
+const sum = (k) => all.reduce((t, a) => t + a[k], 0);
+document.body.textContent = window.result = `${sum('matches')} matches, ${(sum('steps') / 216000).toFixed(1)} hours of play, longest ${(Math.max(...all.map((a) => a.longest)) / 60).toFixed(1)} min, cut short ${sum('unfinished')}\n` + (Object.keys(bad).length ? Object.entries(bad).map(([k, v]) => `${k} (${v.length}+): ${v.slice(0, 4).join(' | ')}`).join('\n') : 'nothing wrong');
+</script>

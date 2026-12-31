@@ -1,0 +1,19 @@
+<!doctype html><meta charset="utf-8"><title>Slow computer steps</title><body style="margin:0"><iframe id="f" src="../?manual=1&bot=1&seed=9" style="border:0;width:1600px;height:900px"></iframe><script>
+// How long a 6v6 frame takes at each step the game falls back to on a slow computer (LEVELS in src/render/post.js), in random order.
+// Lower is better. ?show=n stays on one step to look at it.
+const mid = (t) => t.sort((a, b) => a - b)[t.length >> 1], q = new URLSearchParams(location.search);
+f.onload = async () => {
+  while (!f.contentWindow.game || f.contentDocument.body.classList.contains('loading')) await new Promise((r) => setTimeout(r, 100));
+  const g = f.contentWindow.game, p = g.post, LEVELS = p.levels, gl = g.renderer.getContext(), px = new Uint8Array(4), saved = localStorage.getItem('sandy-spike-settings');
+  g.settings.teamSize = 6; g.setQuality('high'); g.start(); p.end = function (x) { if (x) { this.gl.endQuery(this.timer.TIME_ELAPSED_EXT); this.gl.deleteQuery(x); } }; g.step(200, false);
+  if (saved) localStorage.setItem('sandy-spike-settings', saved);
+  if (q.has('show')) { p.setLevel(+q.get('show')); g.step(4, true); window.result = 'shown'; return; }
+  const got = LEVELS.map(() => []), tris = [];
+  for (let round = 0; round < 4; round++) for (const n of [0, 3, 1, 5, 2, 4]) {
+    p.setLevel(n); for (let i = 0; i < 6; i++) g.step(1, true);
+    for (let i = 0; i < 18; i++) { gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); const a = performance.now(); g.step(1, true); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); got[n].push(performance.now() - a); if (i % 6 === 5) await new Promise((r) => setTimeout(r, 5)); }
+    tris[n] = g.renderer.info.render.triangles;
+  }
+  window.result = got.map((t, n) => `step ${n}: ${mid(t).toFixed(1)} ms, ${tris[n]} triangles, ${JSON.stringify(LEVELS[n])}`).join('\n'); document.title = 'done';
+};
+</script>

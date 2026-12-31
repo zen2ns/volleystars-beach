@@ -9,7 +9,8 @@ import * as THREE from 'three';
 const q = new URLSearchParams(location.search), f = document.createElement('iframe');
 f.style.cssText = 'position:absolute;left:-3000px;width:800px;height:500px;border:0'; f.src = `../?manual=1&bot=1&seed=${q.get('seed') || 5}`; document.body.append(f);
 const out = document.createElement('canvas'); out.width = 1600; out.height = 1000; document.body.append(out); const g2 = out.getContext('2d');
-f.onload = () => setTimeout(() => {
+f.onload = async () => {
+  while (!f.contentWindow.game || f.contentDocument.body.classList.contains('loading')) await new Promise((r) => setTimeout(r, 100));
   const g = f.contentWindow.game; g.settings.teamSize = +(q.get('size') || 3); g.setQuality('low'); g.post.render = () => {}; g.start();       // only the close-ups are drawn
   const r = g.renderer, rows = { set: 0, bump: 1, spike: 2, five: 3 }, count = {}, gaps = {}, jobs = [], hold = [];
   const cam = new THREE.PerspectiveCamera(30, 266 / 250, 0.05, 100), v = new THREE.Vector3();
@@ -38,5 +39,5 @@ f.onload = () => setTimeout(() => {
   }
   const mid = (a) => { a.sort((x, y) => x - y); return `${a.length} touches, middle ${a[a.length >> 1].toFixed(1)} cm, 90% under ${a[Math.floor(a.length * 0.9)].toFixed(1)}, worst ${a[a.length - 1].toFixed(1)}`; };
   document.title = 'done'; console.log(Object.entries(gaps).map(([k, a]) => k + ': ' + mid(a)).join(' | '));
-}, 2500);
+};
 </script>

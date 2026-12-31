@@ -1,9 +1,10 @@
 <!doctype html><meta charset="utf-8"><title>Picture test</title><body style="margin:0"><iframe id="f" src="../?manual=1&bot=1&seed=9" style="border:0;width:1600px;height:1000px"></iframe><script>
-// One still from a 6v6 rally, always the same moment, to compare how sharp the picture is. ?scale=0.7 forces a smaller size.
+// One still from a 6v6 rally, always the same moment, to compare how sharp the picture is. ?level=3 shows a step for slower computers.
 const q = new URLSearchParams(location.search), saved = localStorage.getItem('sandy-spike-settings');
-f.onload = () => setTimeout(() => {
+f.onload = async () => {
+  while (!f.contentWindow.game || f.contentDocument.body.classList.contains('loading')) await new Promise((r) => setTimeout(r, 100));
   const g = f.contentWindow.game, p = g.post; p.end = function (x) { if (x) this.gl.endQuery(this.timer.TIME_ELAPSED_EXT); };
-  g.settings.teamSize = 6; g.setQuality('high'); g.start(); p.scale = +(q.get('scale') || 1); p.resize(...p.size, p.rich);
+  g.settings.teamSize = 6; g.setQuality('high'); g.start(); p.setLevel(+(q.get('level') || 0));
   g.step(300, false); g.step(3, true); if (saved) localStorage.setItem('sandy-spike-settings', saved);
-}, 1500);
+};
 </script>

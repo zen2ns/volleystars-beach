@@ -32,7 +32,7 @@ WASD move, mouse left/right turns your view and aims, left click hit (hold S to 
 - `tests/cast.html`: takes the picture of the friends for the loading screen (`assets/cast.webp`). Run it again after changing how they look or adding some.
 - `tests/soak.html`: plays the real game at normal speed in every team size, through pause, restart and quit, and lists slow frames, errors and memory (`?secs=`, `?sizes=2,6`, `?q=low`).
 - `tests/draft.html`: checks that friends fill both teams before anybody made up gets a place.
-- `tests/cost.html`: what each picture effect costs on the graphics card. `tests/look.html`: a still for comparing sharpness (`?scale=0.7`).
+- `tests/cost.html`: what each picture effect costs on the graphics card. `tests/look.html`: a still for comparing sharpness (`?level=3`: a step for slower computers).
 - `tests/block.html`: you block and keep clicking; nobody may hit the ball twice in a row (`?soft=1` for the other button).
 - `tests/sets.html`: where sets land by control, and how spikes do by distance from the net.
 - `tests/close.html`: one head and neck from eight sides, to spot things poking through (`?who=Noah`).
@@ -40,5 +40,8 @@ WASD move, mouse left/right turns your view and aims, left click hit (hold S to 
 - `tests/touch.html`: close-ups of real touches and high fives, with the gap between hand and ball.
 - `tests/spike.html` and `tests/faces.html`: the spike frame by frame, and everyone's expressions.
 - `tests/speed.html`: time to draw a 6v6 frame.
+- `tests/levels.html`: what each step for slower computers saves (`LEVELS` in `src/render/post.js`; `?show=3` to look at one).
+- `tests/edges.html`: awkward things done to the real game: odd window sizes, fast clicking, pausing at bad moments, broken saved settings, a slow computer, a lost graphics card. Takes a minute.
+- `tests/fuzz.html`: hundreds of matches with random button mashing and extreme cards, looking for broken numbers, stuck points and wrong scores.
 
 three.js (MIT) and the Fredoka font (OFL) are in `vendor/` with their licences.

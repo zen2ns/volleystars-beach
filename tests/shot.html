@@ -2,7 +2,8 @@
 // One frame of a bot match, for checking how things look: ?size=2&seed=3&at=7 (seconds in). &when=set|spike|dive waits for that moment, &floor=1 for the ball landing; &near=1 looks closely.
 const q = new URLSearchParams(location.search), f = document.getElementById('f');
 f.src = `../?manual=1&bot=1&seed=${q.get('seed') || 3}`;
-f.onload = () => setTimeout(() => {
+f.onload = async () => {
+  while (!f.contentWindow.game || f.contentDocument.body.classList.contains('loading')) await new Promise((r) => setTimeout(r, 100));
   const g = f.contentWindow.game; g.settings.teamSize = +(q.get('size') || 2); if (q.has('look')) g.settings.look = +q.get('look');
   if (q.has('menu')) { g.step(+(q.get('at') || 1) * 60); return; }
   g.start(); g.step(Math.round((q.get('at') || 7) * 60));
@@ -11,5 +12,5 @@ f.onload = () => setTimeout(() => {
   g.step(+(q.get('plus') || 0));
   const spot = q.has("behind") ? 1.1 : 0; if (q.has("near")) { const k = q.has("floor") ? -1 : g.match.players.findIndex((p) => p.anim === w), p = k < 0 ? g.match.ball : g.match.players[k], a = { x: p.x - spot * Math.sin(p.yaw || 0), z: p.z - spot * Math.cos(p.yaw || 0) }; g.rig.update = () => { g.camera.position.set(a.x + 0.6, 1.25, a.z + 2.6); g.camera.lookAt(a.x, 0.15, a.z); }; g.step(1); } g.ui.show && document.title;
   if (q.has('cam')) { const [x, y, z, a, b, c] = q.get('cam').split(',').map(Number); g.rig.update = () => { g.camera.position.set(x, y, z); g.camera.lookAt(a, b, c); }; g.rig.menu = g.rig.update; g.step(3); }
-}, 1500);
+};
 </script>

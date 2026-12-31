@@ -61,9 +61,13 @@ export function prepare(looks, ms) {
 }
 // Everybody is done: let the background threads go.
 export function dismiss() { if (crew) for (const w of crew) w.terminate(); crew = null; asked.clear(); }
+const AROUND = new THREE.Sphere(new THREE.Vector3(0, 0.95, 0), 2.1);      // room for any dive or jump, to tell who is out of the picture
 function wear(m, skeleton) {
   const c = new THREE.SkinnedMesh(m.geometry, material);
-  c.castShadow = c.receiveShadow = true; c.frustumCulled = false; c.onBeforeShadow = m.onBeforeShadow; c.onAfterShadow = m.onAfterShadow;
+  c.castShadow = c.receiveShadow = true; c.boundingSphere = AROUND;
+  const { full, far, shade } = m.ranges, g = m.geometry;               // which version to draw: see pack() in shapes.js
+  c.onBeforeShadow = () => g.setDrawRange(...shade);
+  c.onBeforeRender = () => g.setDrawRange(...(c.distant ? far : full));
   c.bind(skeleton, new THREE.Matrix4());
   return c;
 }
@@ -120,6 +124,9 @@ export class Character {
     this.body.scale.setScalar(look.height);
     this.root.add(this.body);
   }
+
+  // Far from the camera a lighter body does.
+  set distant(v) { this.mesh.distant = v; }
 
   dispose() {
     if (!this.body) return;
