@@ -8,6 +8,7 @@ export const CONFIG = {
     points: 15,           // 7 | 11 | 15 | 21
     sensitivity: 1,
     look: 0,              // index into LOOKS (looks.js)
+    mates: [],            // the teammates you picked, as indexes into LOOKS; -1 or missing: anybody
     muted: false,
     quality: 'high',      // high | low
   },

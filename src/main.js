@@ -13,7 +13,7 @@ import { Post } from './render/post.js';
 import { Effects } from './render/effects.js';
 import { CameraRig } from './render/cameras.js';
 import { Input } from './input.js';
-import { UI, loadSettings } from './ui.js';
+import { UI, loadSettings, chosen } from './ui.js';
 import { sfx, setMuted, initAudio } from './audio.js';
 
 const params = new URLSearchParams(location.search);
@@ -35,7 +35,7 @@ const loading = (share, words) => {
   return new Promise((ok) => { requestAnimationFrame(() => setTimeout(ok)); setTimeout(ok, 80); });       // the timer is for hidden tabs, which never draw
 };
 // Everybody in the first match and the people watching are made in the background meanwhile.
-let firstDraft = draft(LOOKS, settings.look, settings.teamSize);
+let firstDraft = draft(LOOKS, settings.look, settings.teamSize, chosen(settings));
 const cast = [...new Set([settings.look, ...firstDraft, ...FANS])].map((i) => LOOKS[i]);
 prepare(cast, 0);
 await loading(0.3, 'Raking the sand');
@@ -61,8 +61,11 @@ const spin = { axis: new THREE.Vector3(1, 0, 0), speed: 0 };
 const view = { p: { x: 0, y: 0, z: 6 }, b: { x: 0, y: 1, z: 6 } };
 const useBot = params.has('bot');
 
+let onBeach = {};                               // who is playing now, and the choices they were picked for
 function newMatch(demo) {
-  const who = firstDraft || draft(LOOKS, settings.look, settings.teamSize); firstDraft = null;       // who everybody is: you, your teammates, the rivals
+  // Playing straight after loading: keep the people who are there, because the others are still being made.
+  const choice = [settings.look, settings.teamSize, chosen(settings)].join(), keep = !demo && onBeach.choice === choice && !LOOKS.every(isBuilt) && onBeach.who;
+  const who = firstDraft || keep || draft(LOOKS, settings.look, settings.teamSize, chosen(settings)); firstDraft = null; onBeach = { choice, who };       // who everybody is: you, your teammates, the rivals
   match = new Match({
     size: settings.teamSize, difficulty: demo ? 'medium' : settings.difficulty, points: settings.points,
     seed: params.has('seed') ? Number(params.get('seed')) : (Math.random() * 1e9) | 0, human: !demo,
@@ -335,7 +338,7 @@ function advance(real, show = true) {
   if (show) draw(dt);
   if (state === 'menu') {                            // get everybody, and their pictures, ready while the menu is up
     prepare(LOOKS, 5);
-    const i = posing ? undefined : [settings.look, ...LOOKS.keys()].find((k) => isBuilt(LOOKS[k]) && !portrait(LOOKS[k]));
+    const i = posing ? undefined : [settings.look, ...chosen(settings), ...LOOKS.keys()].find((k) => isBuilt(LOOKS[k]) && !portrait(LOOKS[k]));
     if (i !== undefined) { posing = true; takePortrait(renderer, LOOKS[i]).then((url) => { ui.picture(i, url); posing = false; if (LOOKS.every(portrait)) dismiss(); }); }
   }
 }

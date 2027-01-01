@@ -59,15 +59,16 @@
   <div class="row">
     <div><label>First to (win by 2)</label><div class="seg" data-key="points"><button data-v="7">7</button><button data-v="11">11</button><button data-v="15">15</button><button data-v="21">21</button></div></div>
   </div>
-  <div class="row"><label>You are <small>(click the card to see everyone)</small></label><div class="picker"><button id="prevLook" aria-label="Previous character"><svg viewBox="0 0 20 20"><path d="M13 3 6 10l7 7"/></svg></button><button id="myCard" class="pcard" title="See everybody's cards"></button><button id="nextLook" aria-label="Next character"><svg viewBox="0 0 20 20"><path d="m7 3 7 7-7 7"/></svg></button></div></div>
+  <div class="row"><label>You are <small>(click the card to see everyone)</small></label><div class="picker"><button id="prevLook" aria-label="Previous character"><svg viewBox="0 0 20 20"><path d="M13 3 6 10l7 7"/></svg></button><button id="myCard" class="pcard" title="See everybody's cards"></button><button id="nextLook" aria-label="Next character"><svg viewBox="0 0 20 20"><path d="m7 3 7 7-7 7"/></svg></button></div><div class="mates"><span>Your team <small>(click to choose)</small></span><div id="mates"></div></div></div>
   <button id="play" class="big">Play</button>
   <button id="howBtn" class="link">How to play</button>
 </main>
 
 <section id="pick" class="modal" hidden><div class="card wide">
-  <h2>Choose your player</h2>
+  <h2 id="pickTitle">Choose your player</h2>
+  <div id="squadRow" hidden><div id="squad"></div><button id="anyone" class="link">Clear team</button></div>
   <div id="cards"></div>
-  <button class="link close">Back</button>
+  <button id="pickDone" class="link close">Back</button>
 </div></section>
 
 <section id="how" class="modal" hidden><div class="card">

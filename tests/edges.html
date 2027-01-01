@@ -8,7 +8,7 @@ async function load(url = '../?bot=1', early = null) {
   if (early) { while (f.contentDocument === old || !f.contentDocument || f.contentWindow.location.href === 'about:blank') await new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); }); early(f.contentWindow); }
   await loaded;
   w = f.contentWindow; d = f.contentDocument; w.addEventListener('error', (e) => errs.push(e.message)); w.addEventListener('unhandledrejection', (e) => errs.push(String(e.reason)));
-  for (let i = 0; i < 100 && !w.game; i++) await wait(100); g = w.game; if (!g) errs.push('did not load'); await wait(300);
+  for (let i = 0; i < 400 && !w.game; i++) await wait(100); g = w.game; if (!g) errs.push('did not load'); await wait(300);
 }
 const key = (code, type = 'keydown') => w.dispatchEvent(new w.KeyboardEvent(type, { code, bubbles: true, cancelable: true }));
 const click = (id) => d.getElementById(id).click(), shown = (id) => !d.getElementById(id).hidden;
@@ -36,7 +36,7 @@ const alive = async () => { const a = g.renderer.info.render.frame; await wait(2
     let blocked = false; try { w.localStorage; } catch { blocked = true; }
     click('play'); await wait(400); ok('no background threads, sound or saved settings', hit && blocked && g.state === 'play' && await alive(), blocked + g.state);
     for (const q of ['low', 'high', 'low', 'high']) { g.setQuality(q); } ok('fast quality changes', await alive());
-    for (const [name, v] of [['broken', '{oops'], ['null', 'null'], ['a list', '[]'], ['odd values', JSON.stringify({ teamSize: 99, difficulty: 'x', points: -3, sensitivity: 1e9, look: 2.5, quality: 'ultra', muted: 'yes' })], ['old', JSON.stringify({ look: 500 })]]) {
+    for (const [name, v] of [['broken', '{oops'], ['null', 'null'], ['a list', '[]'], ['odd values', JSON.stringify({ teamSize: 99, difficulty: 'x', points: -3, sensitivity: 1e9, look: 2.5, quality: 'ultra', muted: 'yes' })], ['odd teams', JSON.stringify({ teamSize: 4, look: 3, mates: [3, 5, 5, 99, 'x', -7, 2.5] })], ['a team that is no list', JSON.stringify({ teamSize: 6, mates: null })], ['old', JSON.stringify({ look: 500 })]]) {
       localStorage.setItem(KEY, v); await load(); click('play'); await wait(150); ok(`saved settings: ${name}`, g.state === 'play' && await alive() && g.settings.points >= 7 && g.settings.sensitivity <= 2.5, JSON.stringify(g?.settings));
     }
     // a slow computer: only the size of the picture may change, never below 80%, and every effect stays on

@@ -7,6 +7,11 @@ import { sfx, initAudio } from './audio.js';
 const $ = (id) => document.getElementById(id);
 const KEY = 'sandy-spike-settings';
 
+const MATES = Math.max(...Object.keys(C.court.size)) - 1;
+
+// The teammates picked for this team size; places left open are not in it.
+export const chosen = (s) => s.mates.slice(0, s.teamSize - 1).filter((i) => i >= 0);
+
 export function loadSettings() {
   let s = {};
   try { s = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* private mode or bad data */ }
@@ -17,6 +22,9 @@ export function loadSettings() {
   if (!LOOKS[out.look]) out.look = 0;
   if (![7, 11, 15, 21].includes(out.points)) out.points = C.defaults.points;
   if (!['high', 'low'].includes(out.quality)) out.quality = C.defaults.quality;
+  // teammates: real people, nobody twice, and not yourself
+  const list = Array.isArray(s.mates) ? s.mates : [];
+  out.mates = Array.from({ length: MATES }, (_, j) => (Number.isInteger(list[j]) && LOOKS[list[j]] && list[j] !== out.look && list.indexOf(list[j]) === j ? list[j] : -1));
   out.sensitivity = Math.max(0.3, Math.min(2.5, out.sensitivity));
   return out;
 }
@@ -35,7 +43,7 @@ const card = (i) => {
 
 export class UI {
   constructor(settings, on) {
-    this.s = settings; this.on = on; this.last = {};
+    this.s = settings; this.on = on; this.last = {}; this.slot = null;
     for (const seg of document.querySelectorAll('.seg')) {
       const key = seg.dataset.key;
       seg.addEventListener('click', (e) => {
@@ -49,12 +57,19 @@ export class UI {
     $('cards').innerHTML = LOOKS.map((_, i) => `<button class="pcard" data-i="${i}">${card(i)}</button>`).join('');
     $('cards').onclick = (e) => {
       const b = e.target.closest('.pcard'); if (!b) return;
-      this.s.look = Number(b.dataset.i); initAudio(); sfx.click(); this.sync(); on.setting('look'); $('pick').hidden = true; $('myCard').focus();
+      const i = Number(b.dataset.i); initAudio(); sfx.click();
+      if (this.slot === null) { this.be(i); $('pick').hidden = true; $('myCard').focus(); } else this.choose(i);
     };
-    $('myCard').onclick = () => { initAudio(); sfx.click(); $('pick').hidden = false; const c = $('cards').children[this.s.look]; c.focus({ preventScroll: true }); $('cards').scrollTop = c.offsetTop - $('cards').offsetTop - 8; };
+    $('myCard').onclick = () => { initAudio(); sfx.click(); this.open(null); };
+    $('mates').onclick = (e) => { const b = e.target.closest('button'); if (b) { initAudio(); sfx.click(); this.open(Number(b.dataset.slot)); } };
+    $('squad').onclick = (e) => { const b = e.target.closest('button'); if (b) { initAudio(); sfx.click(); this.slot = Number(b.dataset.slot); this.sync(); this.focusSlot(); } };
+    $('anyone').onclick = () => { initAudio(); sfx.click(); this.s.mates = this.s.mates.map(() => -1); this.slot = 0; this.sync(); on.setting('mates'); };
     $('pick').onclick = (e) => { if (e.target === $('pick') || e.target.closest('.close')) $('pick').hidden = true; };
     addEventListener('keydown', (e) => { if (e.code === 'Escape') $('pick').hidden = $('how').hidden = true; });
-    const step = (d) => () => { this.s.look = (this.s.look + d + LOOKS.length) % LOOKS.length; initAudio(); sfx.click(); this.sync(); on.setting('look'); };
+    const step = (d) => () => {                          // the arrows pass over people already on your team
+      let i = this.s.look; do i = (i + d + LOOKS.length) % LOOKS.length; while (chosen(this.s).includes(i));
+      initAudio(); sfx.click(); this.be(i);
+    };
     $('prevLook').onclick = step(-1); $('nextLook').onclick = step(1);
     $('sens').oninput = (e) => { this.s.sensitivity = Number(e.target.value); on.setting('sensitivity'); };
     const click = (id, f) => { $(id).onclick = (e) => { e.currentTarget.blur(); initAudio(); sfx.click(); f(); }; };
@@ -65,6 +80,53 @@ export class UI {
     this.sync();
   }
 
+  // Play as somebody. If they were on your team, you trade places.
+  be(i) {
+    const j = this.s.mates.indexOf(i);
+    if (j >= 0) this.s.mates[j] = j < this.s.teamSize - 1 ? this.s.look : -1;
+    this.s.look = i; this.sync(); this.on.setting('look');
+  }
+
+  // Put somebody in the marked place on your team, or take them out again if they are on it already.
+  choose(i) {
+    const m = this.s.mates, n = this.s.teamSize - 1, j = m.indexOf(i);
+    if (i === this.s.look) return;
+    if (j >= 0 && j < n) { m[j] = -1; this.slot = j; } else {
+      if (j >= 0) m[j] = -1;
+      m[this.slot] = i;
+      const free = m.slice(0, n).indexOf(-1); if (free >= 0) this.slot = free;
+    }
+    this.sync(); this.on.setting('mates');
+  }
+
+  // Everybody's cards: to choose who you are (slot is null), or a teammate for one of the places.
+  open(slot) {
+    this.slot = slot; this.sync(); $('pick').hidden = false;
+    const i = slot === null ? this.s.look : Math.max(0, this.s.mates[slot]), c = $('cards').children[i];
+    c.focus({ preventScroll: true }); $('cards').scrollTop = c.offsetTop - $('cards').offsetTop - 8;
+  }
+  focusSlot() { $('squad').children[this.slot]?.focus(); }
+
+  // The places on your team, in the menu and above the cards.
+  team() {
+    const n = this.s.teamSize - 1, now = this.s.mates.slice(0, n), on = this.slot !== null;
+    if (on && this.slot >= n) this.slot = 0;
+    const key = [n, now, this.s.look, this.slot].join();
+    if (this.last.team === key) return;
+    this.last.team = key;
+    const face = (i) => (i < 0 ? '<span class="any">?</span>' : `<img data-pic="${i}" alt="" ${this.pics[i] ? `src="${this.pics[i]}"` : 'hidden'}>`), who = (i) => (i < 0 ? 'Anyone' : LOOKS[i].name);
+    $('mates').innerHTML = now.map((i, j) => `<button data-slot="${j}" title="${who(i)}" aria-label="Teammate ${j + 1}: ${who(i)}">${face(i)}</button>`).join('');
+    $('squad').innerHTML = now.map((i, j) => `<button data-slot="${j}" class="${j === this.slot ? 'on' : ''}" aria-pressed="${j === this.slot}" aria-label="Teammate ${j + 1}: ${who(i)}"><span class="face">${face(i)}</span>${who(i)}</button>`).join('');
+    $('squadRow').hidden = !on;
+    $('pickTitle').textContent = !on ? 'Choose your player' : n > 1 ? 'Choose your teammates' : 'Choose your teammate';
+    $('pickDone').textContent = on ? 'Done' : 'Back';
+    [...$('cards').children].forEach((b, i) => {
+      const me = i === this.s.look, mate = now.includes(i), mark = on ? mate : me;
+      b.classList.toggle('on', mark); b.setAttribute('aria-pressed', mark); b.disabled = on && me;
+      if (me || mate) b.dataset.tag = me ? 'You' : 'On your team'; else delete b.dataset.tag;
+    });
+  }
+
   sync() {
     for (const seg of document.querySelectorAll('.seg')) for (const b of seg.children) {
       const on = b.dataset.v === String(this.s[seg.dataset.key]);
@@ -72,9 +134,9 @@ export class UI {
     }
     if (this.last.look !== this.s.look) {
       this.last.look = this.s.look; $('myCard').innerHTML = card(this.s.look);
-      [...$('cards').children].forEach((b, i) => { b.classList.toggle('on', i === this.s.look); b.setAttribute('aria-pressed', i === this.s.look); });
       if (this.pics[this.s.look]) this.picture(this.s.look, this.pics[this.s.look]);
     }
+    this.team();
     $('sens').value = this.s.sensitivity;
     saveSettings(this.s);
   }

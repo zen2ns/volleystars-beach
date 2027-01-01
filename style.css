@@ -72,6 +72,20 @@ label { display: block; margin: 0 0 5px 4px; font-weight: 600; }
 #myCard .pic { grid-row: 1 / 3; height: 100%; aspect-ratio: auto; border: 0; border-right: 3px solid var(--ink); min-height: 122px; }
 .sheet .picker { align-items: stretch; } .sheet .picker > button:not(#myCard) { padding: 7px 10px; }
 
+/* your team: a face for every place, in the menu and above the cards */
+.mates { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 7px; }
+.mates > span { margin-left: 4px; color: #fff; font-weight: 600; line-height: 1.1; text-shadow: 0 0 3px var(--ink), 0 1px 3px var(--ink), 0 0 6px var(--ink); } .mates small { display: block; font-size: 13px; font-weight: 500; }
+#mates { display: flex; gap: 6px; }
+#mates button, .face { display: grid; place-items: center; width: 48px; height: 48px; border: 3px solid var(--ink); border-radius: 14px; overflow: hidden; background: radial-gradient(circle at 50% 35%, #d8f3f5, #6cc5d8); transition: transform .1s; }
+#mates button:hover { transform: translateY(-3px); }
+#mates img, .face img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 12%; transform: scale(1.45); transform-origin: 50% 38%; } #mates img[hidden], .face img[hidden] { display: none; }
+.any { display: grid; place-items: center; width: 100%; height: 100%; background: var(--cream); font-size: 24px; font-weight: 700; }
+#squadRow { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px 18px; margin: -4px 0 8px; } #squadRow[hidden] { display: none; } #squadRow .link { margin: 0; }
+#squad { display: flex; gap: 4px; } #squadRow:not([hidden]) + #cards { max-height: calc(100vh - 312px); }
+#squad button { display: grid; justify-items: center; gap: 2px; width: 82px; padding: 6px 4px 4px; border-radius: 14px; font-size: 14px; font-weight: 600; } #squad button:hover { background: #ffe9b8; } #squad button.on { background: var(--sun); }
+#cards .pcard { position: relative; } #cards .pcard[data-tag]::after { content: attr(data-tag); position: absolute; top: 7px; left: 7px; padding: 1px 9px; border: 2px solid var(--ink); border-radius: 10px; background: var(--sun); font-size: 13px; font-weight: 700; }
+#cards .pcard:disabled { opacity: .55; transform: none; cursor: default; }
+
 /* panels */
 .modal { position: fixed; inset: 0; display: grid; place-items: center; padding: 16px; background: #4a2b4566; overflow-y: auto; z-index: 5; }
 .card { width: min(640px, 100%); padding: 24px 28px; background: var(--cream); border: 4px solid var(--ink); border-radius: 28px; box-shadow: 0 8px 0 var(--ink); }
@@ -118,7 +132,17 @@ input[type=range] { width: 100%; accent-color: var(--coral); height: 26px; }
 #keys kbd { color: var(--ink); text-shadow: none; }
 #fail { position: fixed; inset: 0; z-index: 9; display: grid; place-items: center; padding: 10vw; text-align: center; font-size: 24px; background: var(--cream); }
 @media (max-width: 760px) { .side { min-width: 0; padding: 4px 10px; } .side b { display: none; } #keys { display: none; } .corner { top: 78px; } }
+@media (max-height: 760px) { #mates button { width: 40px; height: 40px; border-radius: 12px; } .mates { margin-top: 5px; } .any { font-size: 20px; } #squad button { width: 74px; padding: 3px; } #squad .face { width: 40px; height: 40px; } }
+@media (max-width: 560px) { #squad button { width: 58px; font-size: 12px; } #squad .face { width: 40px; height: 40px; } }
 @media (max-height: 760px) { .row { margin-bottom: 8px; } h1 { font-size: 48px; margin-bottom: 10px; -webkit-text-stroke-width: 8px; } #myCard .pic { min-height: 104px; } .pcard strong { padding-top: 2px; } }
 @media (max-height: 640px) { .row { margin-bottom: 8px; } h1 { font-size: 46px; margin-bottom: 10px; -webkit-text-stroke-width: 8px; } .big { margin-top: 10px; padding: 6px; } .link { margin-top: 12px; } .seg button { padding: 5px 4px; } }
 @media (prefers-reduced-motion: reduce) { #pop.go { animation-name: fade; } @keyframes fade { 0%, 100% { opacity: 0; } 10%, 80% { opacity: 1; } } }
 @media (max-aspect-ratio: 105/100) and (min-height: 660px) { #menu { top: auto; bottom: 14px; transform: none; overflow: visible; } #menu h1 { position: fixed; top: 16px; left: 16px; margin: 0; font-size: 40px; -webkit-text-stroke-width: 7px; } #menu h1 span + span { padding-left: 18px; } }
+/* very short windows: names beside the choices and the title on one line, so that Play stays in view */
+@media (max-height: 625px) and (min-width: 520px) {
+  #menu { padding: 4px 6px; } #menu h1 { font-size: 36px; margin-bottom: 8px; -webkit-text-stroke-width: 7px; } #menu h1 span { display: inline-block; padding-left: 4px; }
+  #menu .row { margin-bottom: 6px; } #menu .row:has(> .seg), #menu .row > div:has(> .seg) { display: grid; grid-template-columns: 138px 1fr; align-items: center; } #menu .row label { margin: 0 0 2px 4px; line-height: 1.1; }
+  #menu .seg button { padding: 4px; } #menu #myCard .pic { min-height: 98px; } #menu .pcard dl { padding-bottom: 4px; } #menu .big { margin-top: 8px; padding: 5px; } #menu .link { margin-top: 10px; }
+}
+@media (max-height: 625px) { #pick { padding: 8px; } #pick .card { padding: 12px 14px; } #pick h2 { font-size: 24px; margin-bottom: 8px; } #pick .close { margin: 8px auto 0; } #cards { max-height: calc(100vh - 120px); } #squadRow:not([hidden]) + #cards { max-height: calc(100vh - 205px); } }
+@media (max-width: 480px) { .mates small { display: none; } }

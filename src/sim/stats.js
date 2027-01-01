@@ -38,15 +38,15 @@ export function skillFor(base, e) {
 
 const total = (cards, team) => team.reduce((s, i) => s + cards[i].stats.reduce((a, b) => a + b, 0), 0);
 
-// Picks everybody else for a match: [you, teammates..., rivals...]. Friends always get the places first; the made-up
+// Picks everybody else for a match: [you, teammates..., rivals...]. Teammates you chose (mates) are always on your side. Friends always get the places first; the made-up
 // people only fill what is left over. Teams come out about even in total points.
-export function draft(looks, me, size, rnd = Math.random) {
+export function draft(looks, me, size, mates = [], rnd = Math.random) {
   const mix = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-  const rest = looks.map((_, i) => i).filter((i) => i !== me), friends = rest.filter((i) => looks[i].friend), extras = rest.filter((i) => !looks[i].friend);
+  const rest = looks.map((_, i) => i).filter((i) => i !== me && !mates.includes(i)), friends = rest.filter((i) => looks[i].friend), extras = rest.filter((i) => !looks[i].friend);
   let best = null, bestScore = 1e9;
   for (let n = 0; n < 250; n++) {
-    const pool = mix([...mix(friends), ...mix(extras)].slice(0, size * 2 - 1));
-    const mine = [me, ...pool.slice(0, size - 1)], theirs = pool.slice(size - 1);
+    const pool = mix([...mix(friends), ...mix(extras)].slice(0, size * 2 - 1 - mates.length)), open = size - 1 - mates.length;
+    const mine = [me, ...mates, ...pool.slice(0, open)], theirs = pool.slice(open);
     const score = Math.abs(total(looks, mine) - total(looks, theirs)) + rnd() * 3;
     if (score < bestScore) { bestScore = score; best = [...mine, ...theirs]; }
   }

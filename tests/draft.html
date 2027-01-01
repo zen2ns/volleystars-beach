@@ -13,6 +13,10 @@ const check = (looks, name) => { for (const size of [2, 3, 4, 5, 6]) {
   }
   out.push(`${name} ${size}v${size}: ${runs} drafts, average points gap ${(gap / runs).toFixed(1)}, different people seen ${seen.size}`);
 } };
+for (const size of [2, 3, 4, 5, 6]) for (let k = 0; k < 120; k++) {                    // teammates you chose are always on your side, and nobody plays twice
+  const some = LOOKS.map((_, i) => i).sort(() => Math.random() - 0.5), me = some[0], mates = some.slice(1, 1 + Math.floor(Math.random() * size)), who = draft(LOOKS, me, size, mates);
+  if (who[0] !== me || who.length !== size * 2 || new Set(who).size !== who.length || !mates.every((i) => who.slice(1, size).includes(i))) bad++;
+}
 check(LOOKS, 'all friends'); check(LOOKS.map((l, i) => (i > 3 ? { ...l, friend: 0 } : l)), 'only 4 friends');
 document.body.innerText = (bad ? bad + ' PROBLEMS' : 'ALL PASSED') + '\n' + out.join('\n');
 </script>
