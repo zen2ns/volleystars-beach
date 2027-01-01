@@ -3,7 +3,7 @@
 //
 //  name        shown in the menu
 //  stats       [strength, control, speed, perception], each 1 to 10 (what they do: src/sim/stats.js)
-//  friend      1 for real people: they always get a place in a match before anybody else
+//  friend      1 for real people: only they can be picked, join teams or appear (see LOOKS at the end)
 //  f           1 for a feminine face and figure, leave out for masculine
 //  nose        optional: 0.8 small to 1.4 big.  smile: 0 to 1.  grin: 1 shows teeth.  brow: -0.05 worried to 0.05 stern
 //  skin, eyes  colours
@@ -25,7 +25,7 @@
 //  extras      any of: glasses, sunglasses, cap, santa, visor, headband, flower, beard, goatee, stubble, moustache, fuzz (a faint moustache),
 //              freckles, necklace, star, headphones (round the neck), earbuds, studs, watch, bracelet, anklet
 //  extraColor  colour for the cap, visor, headband, flower, frames or bracelet
-export const LOOKS = [
+export const EVERYONE = [
   { name: 'Tejas', stats: [4, 4, 4, 6], friend: 1, skin: '#c08a62', eyes: '#2a1810', smile: 1, grin: 1, shape: { cheek: 1.03, jaw: 1.04, chin: 1.12, long: 0.96 }, hair: { style: 'waves', color: '#1d1512', top: 0.2, side: 0.2, fringe: 0.4, length: -0.5 }, height: 1.0, build: 1.03, extras: ['stubble'],
     top: { kind: 'henley', color: '#4a4334' }, bottom: { kind: 'jeans', color: '#2c3d59', fade: '#4a5f80' } },
   { name: 'Ergi', stats: [7, 8, 5, 5], friend: 1, skin: '#e6b594', eyes: '#3a2618', smile: 0.7, nose: 1.15, shape: { cheek: 0.95, jaw: 0.93, chin: 1.0, long: 1.14 }, hair: { style: 'curls', color: '#241813', top: 0.34, side: 0.07, fringe: 0.52 }, height: 1.1, build: 1.0, extras: ['goatee', 'moustache', 'stubble'],
@@ -94,6 +94,10 @@ export const LOOKS = [
   { name: 'Theo', stats: [5, 6, 5, 5], skin: '#8d5836', shape: { cheek: 1.02, jaw: 1.02, chin: 1.0, long: 0.94 }, hair: { style: 'short', color: '#20130e' }, eyes: '#1c100a', height: 1.05, build: 1.0, extras: ['cap'], extraColor: '#2f4a3c',
     top: { kind: 'polo', color: '#e3a63c', trim: '#f0e6d0' }, bottom: { kind: 'chinos', color: '#3f4a5c', belt: '#6b4a34' } },
 ];
+
+// Who is in the game right now: only the friends. The made-up people above are kept for later and never appear;
+// to bring one back, give them `friend: 1`, or to bring all of them back, use EVERYONE here.
+export const LOOKS = EVERYONE.filter((l) => l.friend);
 
 export const TEAMS = [
   { name: 'You',    main: '#ff5d4d' },

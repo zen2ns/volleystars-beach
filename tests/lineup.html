@@ -5,7 +5,7 @@
 // Every look side by side. ?face=1 for close-ups. Handy when adding people from photos.
 import * as THREE from 'three';
 import { Character, STILL } from '../src/render/character.js';
-import { LOOKS, TEAMS } from '../src/looks.js';
+import { EVERYONE as LOOKS, TEAMS } from '../src/looks.js';
 const names = new URLSearchParams(location.search).get('who')?.split(',');
 const only = new URLSearchParams(location.search).get('from') || 0, face = new URLSearchParams(location.search).has('face'), W = 1600, H = 1000;
 const r = new THREE.WebGLRenderer({ antialias: true }); r.setSize(W, H); r.setPixelRatio(devicePixelRatio); r.setScissorTest(true); r.setClearColor('#bfe6ea');
